@@ -266,12 +266,29 @@ public struct CropSettings: Equatable, Codable, Sendable {
     }
 }
 
+public struct SpotHeal: Equatable, Codable, Sendable, Identifiable {
+    public let id: UUID
+    /// Normalized 0...1 top-left coordinates on the oriented, uncropped image.
+    public var x: Double
+    public var y: Double
+    /// Normalized fraction of image long edge (0.005...0.08).
+    public var radius: Double
+
+    public init(id: UUID = UUID(), x: Double, y: Double, radius: Double = 0.022) {
+        self.id = id
+        self.x = min(max(x, 0.0), 1.0)
+        self.y = min(max(y, 0.0), 1.0)
+        self.radius = min(max(radius, 0.004), 0.12)
+    }
+}
+
 public struct PhotoEdit: Equatable, Codable, Sendable {
     public var look: LookID
     public var lookStrength: Double
     public var grain: GrainLevel
     public var light: LightSettings
     public var crop: CropSettings
+    public var spots: [SpotHeal]
     public var kept: Bool
 
     public static let `default` = PhotoEdit()
@@ -282,6 +299,7 @@ public struct PhotoEdit: Equatable, Codable, Sendable {
         grain: GrainLevel = .off,
         light: LightSettings = .identity,
         crop: CropSettings = .identity,
+        spots: [SpotHeal] = [],
         kept: Bool = false
     ) {
         self.look = look
@@ -289,7 +307,19 @@ public struct PhotoEdit: Equatable, Codable, Sendable {
         self.grain = grain
         self.light = light
         self.crop = crop
+        self.spots = spots
         self.kept = kept
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        look = try container.decodeIfPresent(LookID.self, forKey: .look) ?? .builtIn(.original)
+        lookStrength = try container.decodeIfPresent(Double.self, forKey: .lookStrength) ?? 1.0
+        grain = try container.decodeIfPresent(GrainLevel.self, forKey: .grain) ?? .off
+        light = try container.decodeIfPresent(LightSettings.self, forKey: .light) ?? .identity
+        crop = try container.decodeIfPresent(CropSettings.self, forKey: .crop) ?? .identity
+        spots = try container.decodeIfPresent([SpotHeal].self, forKey: .spots) ?? []
+        kept = try container.decodeIfPresent(Bool.self, forKey: .kept) ?? false
     }
 
     public var hasEdits: Bool {
@@ -297,5 +327,6 @@ public struct PhotoEdit: Equatable, Codable, Sendable {
             || grain != .off
             || !light.isIdentity
             || !crop.isIdentity
+            || !spots.isEmpty
     }
 }

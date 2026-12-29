@@ -9,6 +9,7 @@ enum InspectorTab: String, CaseIterable, Hashable {
     case look = "Look"
     case light = "Light"
     case crop = "Crop"
+    case clean = "Clean"
 }
 
 enum ExportPhase: Equatable {
@@ -33,6 +34,7 @@ final class AppState {
 
     // UI state
     var activeTab: InspectorTab = .look
+    var spotBrushRadius: Double = 0.022
     var showOriginal: Bool = false
     var zoomToActualPixels: Bool = false
     var isLoadingWorkingImage: Bool = false
@@ -299,6 +301,33 @@ final class AppState {
         }
     }
 
+    func addSpot(x: Double, y: Double) {
+        let spot = SpotHeal(x: x, y: y, radius: spotBrushRadius)
+        updateCurrentEdit(recordUndo: true) {
+            $0.spots.append(spot)
+        }
+    }
+
+    func removeSpot(id: UUID) {
+        updateCurrentEdit(recordUndo: true) {
+            $0.spots.removeAll { $0.id == id }
+        }
+    }
+
+    func clearSpots() {
+        updateCurrentEdit(recordUndo: true) {
+            $0.spots.removeAll()
+        }
+    }
+
+    func applySpotsToAllPhotos() {
+        let count = session.applyCurrentSpotsToAll()
+        if count > 0 {
+            scheduleSidecarSave()
+            errorBanner = "Applied \(session.currentEdit.spots.count) dust spot(s) to \(count) other photo(s)."
+        }
+    }
+
     // MARK: - Custom LUT Import
 
     func presentImportCubePanel() {
@@ -396,7 +425,7 @@ final class AppState {
             currentRenderedImage = nil
             return
         }
-        let applyCrop = activeTab != .crop
+        let applyCrop = activeTab != .crop && activeTab != .clean
         if showOriginal {
             let origBase = currentOriginalBaseImage ?? base
             currentRenderedImage = pipeline.render(baseImage: origBase, isRAW: false, edit: .default, applyCrop: applyCrop)

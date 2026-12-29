@@ -137,6 +137,29 @@ public struct PhotoSessionState: Sendable {
         }
     }
 
+    @discardableResult
+    public mutating func applyCurrentSpotsToAll() -> Int {
+        guard let sourceID = selectedID else { return 0 }
+        let sourceSpots = edit(for: sourceID).spots
+        guard !sourceSpots.isEmpty else { return 0 }
+
+        var updatedCount = 0
+        for item in items where item.id != sourceID {
+            updateEdit(for: item.id, recordUndo: true) { target in
+                for spot in sourceSpots {
+                    let alreadyPresent = target.spots.contains { existing in
+                        abs(existing.x - spot.x) < 0.005 && abs(existing.y - spot.y) < 0.005
+                    }
+                    if !alreadyPresent {
+                        target.spots.append(SpotHeal(x: spot.x, y: spot.y, radius: spot.radius))
+                    }
+                }
+            }
+            updatedCount += 1
+        }
+        return updatedCount
+    }
+
     public mutating func selectNext() {
         let list = visibleItems
         guard !list.isEmpty else { return }

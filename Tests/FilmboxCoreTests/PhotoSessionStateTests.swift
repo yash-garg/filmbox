@@ -40,3 +40,20 @@ private func makeItem(_ stem: String) -> PhotoItem {
     #expect(session.redo() == true)
     #expect(session.edit(for: "B").look == .builtIn(.classicNeg))
 }
+
+@Test func applyCurrentSpotsToAllCopiesLensDustSpotsAcrossFolder() {
+    var session = PhotoSessionState(items: [makeItem("A"), makeItem("B"), makeItem("C")], edits: [:], selectedID: "A")
+    let spot = SpotHeal(x: 0.25, y: 0.3, radius: 0.02)
+    session.updateEdit(for: "A", recordUndo: true) { $0.spots = [spot] }
+
+    let updatedCount = session.applyCurrentSpotsToAll()
+    #expect(updatedCount == 2)
+    #expect(session.edit(for: "B").spots.count == 1)
+    #expect(session.edit(for: "C").spots.count == 1)
+    #expect(session.edit(for: "B").spots[0].x == 0.25)
+
+    // Undo works on photo B after batch apply
+    session.selectedID = "B"
+    #expect(session.undo() == true)
+    #expect(session.edit(for: "B").spots.isEmpty)
+}

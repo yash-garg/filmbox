@@ -152,11 +152,44 @@ struct MainView: View {
                     onDragEnd: { state.endInteractiveEdit() }
                 )
                 .padding(ToolboxTheme.s4)
+            } else if state.activeTab == .clean, let rendered = state.currentRenderedImage {
+                let aspect = rendered.extent.width / max(1, rendered.extent.height)
+                CleanOverlayView(
+                    imageAspect: aspect,
+                    spots: state.session.currentEdit.spots,
+                    brushRadius: state.spotBrushRadius,
+                    onAddSpot: { x, y in state.addSpot(x: x, y: y) },
+                    onRemoveSpot: { id in state.removeSpot(id: id) }
+                )
+                .padding(ToolboxTheme.s4)
             }
 
-            // Status overlay tags (top-left)
-            VStack {
-                HStack {
+            // Status overlay tags (12 px inset from top-left of the displayed image)
+            GeometryReader { geo in
+                let stageRect = CGRect(origin: .zero, size: geo.size).insetBy(dx: ToolboxTheme.s4, dy: ToolboxTheme.s4)
+                let tagOrigin: CGPoint = {
+                    if !state.zoomToActualPixels,
+                       let rendered = state.currentRenderedImage,
+                       rendered.extent.height > 0
+                    {
+                        let aspect = rendered.extent.width / rendered.extent.height
+                        let containerAspect = stageRect.width / max(1, stageRect.height)
+                        let imgRect: CGRect
+                        if containerAspect > aspect {
+                            let h = stageRect.height
+                            let w = h * aspect
+                            imgRect = CGRect(x: stageRect.minX + (stageRect.width - w) / 2, y: stageRect.minY, width: w, height: h)
+                        } else {
+                            let w = stageRect.width
+                            let h = w / aspect
+                            imgRect = CGRect(x: stageRect.minX, y: stageRect.minY + (stageRect.height - h) / 2, width: w, height: h)
+                        }
+                        return CGPoint(x: imgRect.minX + ToolboxTheme.s3, y: imgRect.minY + ToolboxTheme.s3)
+                    }
+                    return CGPoint(x: stageRect.minX + ToolboxTheme.s3, y: stageRect.minY + ToolboxTheme.s3)
+                }()
+
+                Group {
                     if state.showOriginal {
                         OverlayTag(text: "Original", showDot: true)
                     } else if state.isLoadingWorkingImage {
@@ -164,11 +197,9 @@ struct MainView: View {
                     } else if state.zoomToActualPixels {
                         OverlayTag(text: "100%")
                     }
-                    Spacer()
                 }
-                Spacer()
+                .offset(x: tagOrigin.x, y: tagOrigin.y)
             }
-            .padding(ToolboxTheme.s4)
             .allowsHitTesting(false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -182,7 +213,7 @@ struct MainView: View {
                     get: { state.activeTab },
                     set: { next in
                         state.activeTab = next
-                        if next == .crop {
+                        if next == .crop || next == .clean {
                             state.zoomToActualPixels = false
                         }
                         state.rerenderCurrentFromBase()
@@ -205,6 +236,8 @@ struct MainView: View {
                         LightInspector(state: state)
                     case .crop:
                         CropInspector(state: state)
+                    case .clean:
+                        CleanInspector(state: state)
                     }
                 }
                 .padding(ToolboxTheme.s4)
@@ -241,21 +274,6 @@ struct MainView: View {
                     )
                 }
                 .help("Mark photo as Kept (K)")
-
-                Button {
-                    state.copyLook()
-                } label: {
-                    Label("Copy Look", systemImage: "doc.on.doc")
-                }
-                .help("Copy Look & Light (⌥⌘C)")
-
-                Button {
-                    state.pasteLook()
-                } label: {
-                    Label("Paste Look", systemImage: "doc.on.clipboard")
-                }
-                .disabled(state.session.copiedLook == nil)
-                .help("Paste Look & Light (⌥⌘V)")
             }
 
             ToolbarItem(placement: .primaryAction) {

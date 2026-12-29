@@ -97,14 +97,45 @@ private func writeSyntheticJPEG(to url: URL, width: Int = 120, height: Int = 80,
 
     let pipeline = ImagePipeline()
     let rendered = pipeline.render(baseImage: base, isRAW: false, edit: edit, applyCrop: false)
+    let pixelAfter = samplePixel(pipeline: pipeline, image: rendered, x: 8, y: 8, colorSpace: colorSpace)
+    #expect(pixelAfter[0] > pixelAfter[2])
+}
+
+@Test func spotHealRemovesDarkDustDotOnSmoothBackground() throws {
+    let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+    let ctx = try #require(CGContext(
+        data: nil, width: 100, height: 100, bitsPerComponent: 8, bytesPerRow: 0,
+        space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    ))
+    // Bright blue sky background
+    ctx.setFillColor(red: 0.4, green: 0.65, blue: 0.9, alpha: 1.0)
+    ctx.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+    // Dark lens dust dot at center (50, 50)
+    ctx.setFillColor(red: 0.05, green: 0.05, blue: 0.05, alpha: 1.0)
+    ctx.fillEllipse(in: CGRect(x: 47, y: 47, width: 6, height: 6))
+
+    let base = try CIImage(cgImage: #require(ctx.makeImage()))
+    let pipeline = ImagePipeline()
+
+    var edit = PhotoEdit.default
+    edit.spots = [SpotHeal(x: 0.5, y: 0.5, radius: 0.06)]
+    let healed = pipeline.render(baseImage: base, isRAW: false, edit: edit, applyCrop: false)
+
+    let centerPixel = samplePixel(pipeline: pipeline, image: healed, x: 50, y: 50, colorSpace: colorSpace)
+    // Center should now match the bright blue sky instead of the dark dot (0.05 * 255 ≈ 13)
+    #expect(centerPixel[2] > 180)
+    #expect(centerPixel[1] > 130)
+}
+
+private func samplePixel(pipeline: ImagePipeline, image: CIImage, x: Int, y: Int, colorSpace: CGColorSpace) -> [UInt8] {
     var pixel = [UInt8](repeating: 0, count: 4)
     pipeline.context.render(
-        rendered,
+        image,
         toBitmap: &pixel,
         rowBytes: 4,
-        bounds: CGRect(x: 8, y: 8, width: 1, height: 1),
+        bounds: CGRect(x: x, y: y, width: 1, height: 1),
         format: .RGBA8,
         colorSpace: colorSpace
     )
-    #expect(pixel[0] > pixel[2])
+    return pixel
 }

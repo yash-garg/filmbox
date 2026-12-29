@@ -111,6 +111,11 @@ public final class ImagePipeline: @unchecked Sendable {
             image = image.transformed(by: CGAffineTransform(translationX: -image.extent.origin.x, y: -image.extent.origin.y))
         }
 
+        // 0. Sensor/lens dust spot healing (in uncropped sensor space, before grading & grain)
+        if !edit.spots.isEmpty {
+            image = applySpotHeals(to: image, spots: edit.spots)
+        }
+
         // 1. Light adjustments (for RAW, exposure + warmth/tint are already applied in linear RAW space)
         if !isRAW {
             if abs(edit.light.exposure) > 0.001 {
@@ -359,6 +364,49 @@ public final class ImagePipeline: @unchecked Sendable {
             lock.unlock()
             return loaded
         }
+    }
+
+    private func applySpotHeals(to input: CIImage, spots: [SpotHeal]) -> CIImage {
+        let extent = input.extent
+        let w = extent.width
+        let h = extent.height
+        guard w > 1, h > 1 else { return input }
+        let longEdge = max(w, h)
+        var image = input
+
+        for spot in spots {
+            let cx = spot.x * w
+            let cy = (1.0 - spot.y) * h
+            let r = max(3.0, spot.radius * longEdge)
+
+            // Sample clean neighbor ~2.1x radius away; flip inward near the right edge
+            let offsetDist = r * 2.1
+            let sampleDX = (cx + offsetDist + r < w) ? offsetDist : -offsetDist
+
+            // Shift clamped image so the clean neighbor pixels land on (cx, cy)
+            let patch = image
+                .clampedToExtent()
+                .transformed(by: CGAffineTransform(translationX: -sampleDX, y: 0))
+                .cropped(to: extent)
+
+            // Soft feathered radial alpha mask centered on the dust spot
+            let maskFilter = CIFilter.radialGradient()
+            maskFilter.center = CGPoint(x: cx, y: cy)
+            maskFilter.radius0 = Float(r * 0.45)
+            maskFilter.radius1 = Float(r * 1.2)
+            maskFilter.color0 = CIColor(red: 1, green: 1, blue: 1, alpha: 1)
+            maskFilter.color1 = CIColor(red: 0, green: 0, blue: 0, alpha: 0)
+            guard let mask = maskFilter.outputImage?.cropped(to: extent) else { continue }
+
+            let blend = CIFilter.blendWithAlphaMask()
+            blend.inputImage = patch
+            blend.backgroundImage = image
+            blend.maskImage = mask
+            if let out = blend.outputImage?.cropped(to: extent) {
+                image = out
+            }
+        }
+        return image
     }
 
     private func applyFilmGrain(to image: CIImage, level: GrainLevel) -> CIImage {
