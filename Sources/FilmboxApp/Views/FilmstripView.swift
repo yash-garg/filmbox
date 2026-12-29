@@ -109,7 +109,18 @@ private struct FilmstripCell: View {
 		.buttonStyle(.plain)
 		.help(item.stem)
 		.task(id: item.sourceURL) {
-			thumbnail = await cache.filmstripThumbnail(for: item, maxPixelSize: 180)
+			let retryDelaysMs: [UInt64] = [0, 350, 750, 1500, 3000]
+			for delay in retryDelaysMs {
+				if Task.isCancelled { return }
+				if delay > 0 {
+					try? await Task.sleep(for: .milliseconds(delay))
+				}
+				if Task.isCancelled { return }
+				if let img = await cache.filmstripThumbnail(for: item, maxPixelSize: 180) {
+					thumbnail = img
+					return
+				}
+			}
 		}
 	}
 }
