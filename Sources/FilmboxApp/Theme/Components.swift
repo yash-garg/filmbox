@@ -133,7 +133,7 @@ struct ToolboxSlider: View {
 					.foregroundStyle(abs(value - defaultValue) > 0.001 ? ToolboxTheme.text : ToolboxTheme.dim)
 				Spacer()
 				Text(formatValue(value))
-					.font(ToolboxTheme.small.monospacedDigit())
+					.font(ToolboxTheme.monoSmall)
 					.foregroundStyle(abs(value - defaultValue) > 0.001 ? ToolboxTheme.paper : ToolboxTheme.faint)
 					.onTapGesture(count: 2) {
 						resetToDefault()

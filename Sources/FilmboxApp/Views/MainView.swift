@@ -278,7 +278,7 @@ struct MainView: View {
 						Text("·")
 							.foregroundStyle(ToolboxTheme.faint)
 						Text(windowSubtitle)
-							.font(ToolboxTheme.small.monospacedDigit())
+							.font(ToolboxTheme.monoSmall)
 							.foregroundStyle(ToolboxTheme.dim)
 							.lineLimit(1)
 					}

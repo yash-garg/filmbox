@@ -23,7 +23,7 @@ struct ReadoutBar: View {
 					Text(edit.look.displayName)
 						.foregroundStyle(ToolboxTheme.text)
 				}
-				.font(ToolboxTheme.small.monospacedDigit())
+				.font(ToolboxTheme.monoSmall)
 
 				Spacer()
 
@@ -32,7 +32,7 @@ struct ReadoutBar: View {
 				} label: {
 					HStack(spacing: 4) {
 						Text(estimateLabel)
-							.font(ToolboxTheme.small.weight(.semibold).monospacedDigit())
+							.font(ToolboxTheme.monoSmall.weight(.semibold))
 							.foregroundStyle(ToolboxTheme.text)
 						Image(systemName: "chevron.right")
 							.font(.system(size: 10, weight: .semibold))

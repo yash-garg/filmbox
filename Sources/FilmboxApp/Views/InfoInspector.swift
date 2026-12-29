@@ -124,7 +124,7 @@ struct InfoInspector: View {
 
 	private func exposureCell(_ text: String) -> some View {
 		Text(text)
-			.font(ToolboxTheme.small.weight(.semibold).monospacedDigit())
+			.font(ToolboxTheme.monoSmall.weight(.semibold))
 			.foregroundStyle(ToolboxTheme.text)
 			.lineLimit(1)
 			.minimumScaleFactor(0.8)

@@ -35,15 +35,17 @@ enum ToolboxTheme {
 	static let rM: CGFloat = 10
 	static let rL: CGFloat = 20
 
-	// MARK: - Typography (Archivo + tabular figures)
+	// MARK: - Typography (IBM Plex Sans + IBM Plex Mono)
 
-	private static let fontFamily = "Archivo"
+	private static let sansFamily = "IBM Plex Sans"
+	private static let monoFamily = "IBM Plex Mono"
 
-	static let display = Font.custom(fontFamily, size: 40).weight(.heavy).monospacedDigit()
-	static let title = Font.custom(fontFamily, size: 20).weight(.heavy).monospacedDigit()
-	static let body = Font.custom(fontFamily, size: 14).weight(.semibold).monospacedDigit()
-	static let small = Font.custom(fontFamily, size: 12.5).weight(.medium).monospacedDigit()
-	static let label = Font.custom(fontFamily, size: 11).weight(.semibold).monospacedDigit()
+	static let display = Font.custom(monoFamily, size: 38).weight(.semibold).monospacedDigit()
+	static let title = Font.custom(sansFamily, size: 20).weight(.bold).monospacedDigit()
+	static let body = Font.custom(sansFamily, size: 13.5).weight(.semibold).monospacedDigit()
+	static let small = Font.custom(sansFamily, size: 12.5).weight(.medium).monospacedDigit()
+	static let monoSmall = Font.custom(monoFamily, size: 12).weight(.medium).monospacedDigit()
+	static let label = Font.custom(monoFamily, size: 10.5).weight(.semibold).monospacedDigit()
 
 	static func registerFonts() {
 		let fontURLs: [URL]
