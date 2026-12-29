@@ -1,5 +1,6 @@
 import AppKit
 import CoreImage
+import Darwin
 import FilmboxCore
 import Foundation
 import Observation
@@ -57,6 +58,8 @@ final class AppState {
 
 	// Private tasks
 	private var openTask: Task<Void, Never>?
+	private var refreshTask: Task<Void, Never>?
+	private var folderWatcher: FolderWatcher?
 	private var saveTask: Task<Void, Never>?
 	private var loadTask: Task<Void, Never>?
 	private var prefetchTask: Task<Void, Never>?
@@ -120,6 +123,9 @@ final class AppState {
 	func openFolder(_ url: URL, selectStem: String? = nil) {
 		flushPendingSidecarSave()
 		openTask?.cancel()
+		refreshTask?.cancel()
+		folderWatcher?.stop()
+		folderWatcher = nil
 		loadTask?.cancel()
 		prefetchTask?.cancel()
 		errorBanner = nil
@@ -154,11 +160,51 @@ final class AppState {
 				}
 
 				recordRecentFolder(result.folderURL)
+				startWatchingFolder(result.folderURL)
 				await cache.clear()
 				loadSelectedPhoto()
 			} catch {
 				guard !Task.isCancelled else { return }
 				errorBanner = "Could not open folder: \(error.localizedDescription)"
+			}
+		}
+	}
+
+	private func startWatchingFolder(_ url: URL) {
+		folderWatcher?.stop()
+		folderWatcher = FolderWatcher(url: url) { [weak self] in
+			Task { @MainActor in
+				self?.scheduleFolderRefresh()
+			}
+		}
+	}
+
+	private func scheduleFolderRefresh() {
+		refreshTask?.cancel()
+		guard let folder = folderURL else { return }
+		refreshTask = Task { [weak self] in
+			try? await Task.sleep(for: .milliseconds(450))
+			guard !Task.isCancelled, let self, folderURL == folder, let scanned = try? await Task.detached(priority: .utility, operation: {
+				try FolderScanner.scan(folderURL: folder)
+			}).value, !Task.isCancelled, folderURL == folder else { return }
+
+			let oldIDs = Set(session.items.map(\.id))
+			let newIDs = Set(scanned.items.map(\.id))
+			guard scanned.items != session.items else { return }
+
+			let addedCount = newIDs.subtracting(oldIDs).count
+			let previousSelection = session.selectedID
+			session.items = scanned.items
+
+			if let prev = previousSelection, newIDs.contains(prev) {
+				session.selectedID = prev
+			} else {
+				session.selectedID = scanned.items.first?.id
+				loadSelectedPhoto()
+			}
+
+			if addedCount > 0 {
+				errorBanner = "\(addedCount) new \(addedCount == 1 ? "photo" : "photos") added to folder."
 			}
 		}
 	}
@@ -642,5 +688,38 @@ final class AppState {
 			}
 			return URL(fileURLWithPath: path)
 		}
+	}
+}
+
+private final class FolderWatcher: @unchecked Sendable {
+	private var source: DispatchSourceFileSystemObject?
+	private var fileDescriptor: Int32 = -1
+
+	init?(url: URL, onChange: @escaping @Sendable () -> Void) {
+		let fd = open(url.path, O_EVTONLY)
+		guard fd >= 0 else { return nil }
+		fileDescriptor = fd
+
+		let src = DispatchSource.makeFileSystemObjectSource(
+			fileDescriptor: fd,
+			eventMask: [.write, .rename, .delete],
+			queue: DispatchQueue.global(qos: .utility)
+		)
+		src.setEventHandler(handler: onChange)
+		src.setCancelHandler {
+			close(fd)
+		}
+		source = src
+		src.resume()
+	}
+
+	func stop() {
+		source?.cancel()
+		source = nil
+		fileDescriptor = -1
+	}
+
+	deinit {
+		stop()
 	}
 }
