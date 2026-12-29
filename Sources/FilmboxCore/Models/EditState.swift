@@ -1,30 +1,78 @@
 import Foundation
 
+public enum LookCategory: String, Sendable {
+    case fuji
+    case recipe
+}
+
 public enum BuiltInLook: String, Codable, CaseIterable, Sendable, Identifiable {
+    // Fuji Film Simulations
     case original
     case classicChrome
     case classicNeg
-    case provia
+    case eterna
+    case bleachBypass
     case velvia
     case astia
+    case provia
     case realaAce
     case nostalgicNeg
+    case proNegHi
     case acros
+    case acrosRed
+
+    // Iconic Travel Film Recipes
+    case portra400
+    case kodakGold200
+    case cinestill800T
+    case kodachrome64
+    case superia400
+    case pacificBlues
 
     public var id: String { rawValue }
+
+    public var category: LookCategory {
+        switch self {
+        case .original, .classicChrome, .classicNeg, .eterna, .bleachBypass,
+             .velvia, .astia, .provia, .realaAce, .nostalgicNeg, .proNegHi,
+             .acros, .acrosRed:
+            return .fuji
+        case .portra400, .kodakGold200, .cinestill800T, .kodachrome64,
+             .superia400, .pacificBlues:
+            return .recipe
+        }
+    }
 
     public var displayName: String {
         switch self {
         case .original: return "Original"
         case .classicChrome: return "Classic Chrome"
         case .classicNeg: return "Classic Neg"
+        case .eterna: return "Eterna Cinema"
+        case .bleachBypass: return "Bleach Bypass"
+        case .velvia: return "Velvia 50"
+        case .astia: return "Astia Soft"
         case .provia: return "Provia"
-        case .velvia: return "Velvia"
-        case .astia: return "Astia"
         case .realaAce: return "Reala Ace"
         case .nostalgicNeg: return "Nostalgic Neg"
+        case .proNegHi: return "Pro Neg Hi"
         case .acros: return "Acros"
+        case .acrosRed: return "Acros + Red"
+        case .portra400: return "Portra 400"
+        case .kodakGold200: return "Kodak Gold 200"
+        case .cinestill800T: return "CineStill 800T"
+        case .kodachrome64: return "Kodachrome 64"
+        case .superia400: return "Superia 400"
+        case .pacificBlues: return "Pacific Blues"
         }
+    }
+
+    public static var fujiSimulations: [BuiltInLook] {
+        allCases.filter { $0.category == .fuji }
+    }
+
+    public static var filmRecipes: [BuiltInLook] {
+        allCases.filter { $0.category == .recipe }
     }
 }
 

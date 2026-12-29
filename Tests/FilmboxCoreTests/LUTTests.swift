@@ -4,8 +4,11 @@ import Testing
 
 @Test func allBuiltInFujifilmLUTsProduceValidDistinct33Cubes() {
     #expect(FujifilmLUTs.cube(for: .original) == nil)
+    let nonOriginal = BuiltInLook.allCases.filter { $0 != .original }
+    #expect(nonOriginal.count >= 16)
+
     var signatures: Set<Data> = []
-    for look in BuiltInLook.allCases where look != .original {
+    for look in nonOriginal {
         let cube = FujifilmLUTs.cube(for: look)
         #expect(cube != nil)
         guard let cube else { continue }
@@ -15,7 +18,7 @@ import Testing
         #expect(floats.allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 1 })
         signatures.insert(cube.rgbaFloatData)
     }
-    #expect(signatures.count == 8)
+    #expect(signatures.count == nonOriginal.count)
 }
 
 @Test func cubeParserParsesValid2x2x2AndRejectsMalformed() throws {

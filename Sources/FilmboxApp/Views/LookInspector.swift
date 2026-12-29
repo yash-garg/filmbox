@@ -11,34 +11,6 @@ struct LookInspector: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: ToolboxTheme.s5) {
-            VStack(alignment: .leading, spacing: ToolboxTheme.s2) {
-                SectionLabel("Film simulation")
-
-                LazyVGrid(columns: columns, spacing: ToolboxTheme.s2) {
-                    ForEach(state.allLooks, id: \.self) { look in
-                        let isSelected = state.session.currentEdit.look == look
-                        LookCard(
-                            name: look.displayName,
-                            thumbnail: state.lookThumbnails[look],
-                            isSelected: isSelected
-                        ) {
-                            state.updateCurrentEdit(recordUndo: true) { $0.look = look }
-                        }
-                    }
-                }
-
-                ToolboxButton(
-                    title: "Import .cube…",
-                    systemImage: "square.and.arrow.down",
-                    role: .secondary,
-                    compact: true,
-                    fullWidth: true
-                ) {
-                    state.presentImportCubePanel()
-                }
-                .padding(.top, ToolboxTheme.s1)
-            }
-
             if state.session.currentEdit.look != .builtIn(.original) {
                 VStack(alignment: .leading, spacing: ToolboxTheme.s2) {
                     SectionLabel("Intensity")
@@ -74,6 +46,49 @@ struct LookInspector: View {
                     label: { $0.displayName },
                     compact: true
                 )
+            }
+
+            lookSection(
+                title: "Fuji simulations",
+                looks: BuiltInLook.fujiSimulations.map { .builtIn($0) }
+            )
+
+            lookSection(
+                title: "Film recipes",
+                looks: BuiltInLook.filmRecipes.map { .builtIn($0) }
+            )
+
+            if !state.customLooks.isEmpty {
+                lookSection(title: "Custom LUTs", looks: state.customLooks)
+            }
+
+            ToolboxButton(
+                title: "Import .cube…",
+                systemImage: "square.and.arrow.down",
+                role: .secondary,
+                compact: true,
+                fullWidth: true
+            ) {
+                state.presentImportCubePanel()
+            }
+        }
+    }
+
+    private func lookSection(title: String, looks: [LookID]) -> some View {
+        VStack(alignment: .leading, spacing: ToolboxTheme.s2) {
+            SectionLabel(title)
+
+            LazyVGrid(columns: columns, spacing: ToolboxTheme.s2) {
+                ForEach(looks, id: \.self) { look in
+                    let isSelected = state.session.currentEdit.look == look
+                    LookCard(
+                        name: look.displayName,
+                        thumbnail: state.lookThumbnails[look],
+                        isSelected: isSelected
+                    ) {
+                        state.updateCurrentEdit(recordUndo: true) { $0.look = look }
+                    }
+                }
             }
         }
     }
