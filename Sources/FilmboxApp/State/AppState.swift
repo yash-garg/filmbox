@@ -525,20 +525,23 @@ final class AppState {
 		let pipeline = pipeline
 		let cache = cache
 
-		lookThumbTask = Task.detached(priority: .userInitiated) { [weak self] in
-			guard let cgThumb = await cache.filmstripThumbnail(for: item, maxPixelSize: 220) else { return }
-			let baseCI = CIImage(cgImage: cgThumb)
-			var result: [LookID: CGImage] = [:]
-			for look in looks {
-				if Task.isCancelled { return }
-				if let rendered = pipeline.renderThumbnailCGImage(baseImage: baseCI, look: look) {
-					result[look] = rendered
+		lookThumbTask = Task { [weak self] in
+			let finalMap = await Task.detached(priority: .userInitiated) {
+				guard let cgThumb = await cache.filmstripThumbnail(for: item, maxPixelSize: 220) else {
+					return [LookID: CGImage]()
 				}
-			}
-			let finalMap = result
-			await MainActor.run {
-				self?.lookThumbnails = finalMap
-			}
+				let baseCI = CIImage(cgImage: cgThumb)
+				var result: [LookID: CGImage] = [:]
+				for look in looks {
+					if Task.isCancelled { return result }
+					if let rendered = pipeline.renderThumbnailCGImage(baseImage: baseCI, look: look) {
+						result[look] = rendered
+					}
+				}
+				return result
+			}.value
+			guard !Task.isCancelled, let self else { return }
+			lookThumbnails = finalMap
 		}
 	}
 
@@ -552,14 +555,14 @@ final class AppState {
 		let settings = exportSettings
 		let pipeline = pipeline
 
-		estimateTask = Task.detached(priority: .utility) { [weak self] in
+		estimateTask = Task { [weak self] in
 			try? await Task.sleep(for: .milliseconds(160))
-			if Task.isCancelled { return }
-			let finalMap = pipeline.estimateExportBytesByFormat(for: item, edit: edit, settings: settings)
-			if Task.isCancelled { return }
-			await MainActor.run {
-				self?.formatEstimates = finalMap
-			}
+			guard !Task.isCancelled else { return }
+			let finalMap = await Task.detached(priority: .utility) {
+				pipeline.estimateExportBytesByFormat(for: item, edit: edit, settings: settings)
+			}.value
+			guard !Task.isCancelled, let self else { return }
+			formatEstimates = finalMap
 		}
 	}
 
@@ -598,23 +601,21 @@ final class AppState {
 		exportPhase = .exporting(completed: 0, total: pairs.count, currentName: pairs[0].0.stem)
 
 		exportTask?.cancel()
-		exportTask = Task.detached(priority: .userInitiated) { [weak self] in
+		exportTask = Task { [weak self] in
 			var totalBytes: Int64 = 0
 			var firstFile: URL?
 			var completed = 0
 
 			for (item, edit) in pairs {
 				if Task.isCancelled {
-					await MainActor.run {
-						self?.exportPhase = .configuring
-					}
+					self?.exportPhase = .configuring
 					return
 				}
-				await MainActor.run {
-					self?.exportPhase = .exporting(completed: completed, total: pairs.count, currentName: item.stem)
-				}
+				self?.exportPhase = .exporting(completed: completed, total: pairs.count, currentName: item.stem)
 				do {
-					let outURL = try pipeline.export(item: item, edit: edit, settings: settings, toDirectory: destination)
+					let outURL = try await Task.detached(priority: .userInitiated) {
+						try pipeline.export(item: item, edit: edit, settings: settings, toDirectory: destination)
+					}.value
 					if firstFile == nil { firstFile = outURL }
 					if let attrs = try? FileManager.default.attributesOfItem(atPath: outURL.path),
 					   let size = attrs[.size] as? Int64
@@ -623,19 +624,12 @@ final class AppState {
 					}
 					completed += 1
 				} catch {
-					await MainActor.run {
-						self?.exportPhase = .failed("Export failed on \(item.stem): \(error.localizedDescription)")
-					}
+					self?.exportPhase = .failed("Export failed on \(item.stem): \(error.localizedDescription)")
 					return
 				}
 			}
 
-			let savedCount = completed
-			let savedBytes = totalBytes
-			let first = firstFile
-			await MainActor.run {
-				self?.exportPhase = .finished(count: savedCount, totalBytes: savedBytes, destinationURL: destination, firstFileURL: first)
-			}
+			self?.exportPhase = .finished(count: completed, totalBytes: totalBytes, destinationURL: destination, firstFileURL: firstFile)
 		}
 	}
 
@@ -664,13 +658,14 @@ final class AppState {
 		guard let folder = folderURL else { return }
 		hasUnsavedSidecarChanges = true
 		let editsSnapshot = session.edits
-		saveTask = Task.detached(priority: .utility) { [weak self] in
+		saveTask = Task { [weak self] in
 			try? await Task.sleep(for: .milliseconds(300))
-			if Task.isCancelled { return }
-			try? SidecarStore.save(editsSnapshot, to: folder)
-			await MainActor.run {
-				self?.hasUnsavedSidecarChanges = false
-			}
+			guard !Task.isCancelled else { return }
+			await Task.detached(priority: .utility) {
+				try? SidecarStore.save(editsSnapshot, to: folder)
+			}.value
+			guard !Task.isCancelled else { return }
+			self?.hasUnsavedSidecarChanges = false
 		}
 	}
 
