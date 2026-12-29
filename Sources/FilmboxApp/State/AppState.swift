@@ -94,13 +94,18 @@ final class AppState {
 
     func presentOpenFolderPanel() {
         let panel = NSOpenPanel()
-        panel.canChooseFiles = false
+        panel.canChooseFiles = true
         panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.prompt = "Open Folder"
-        panel.message = "Choose a folder of Sony ARW or JPEG photos"
-        if panel.runModal() == .OK, let url = panel.url {
-            openFolder(url)
+        panel.allowsMultipleSelection = true
+        var types: [UTType] = [.folder, .jpeg, .heic]
+        if let arw = UTType("com.sony.arw-raw-image") {
+            types.append(arw)
+        }
+        panel.allowedContentTypes = types
+        panel.prompt = "Open"
+        panel.message = "Choose a Sony ARW/JPEG photo or a folder of photos"
+        if panel.runModal() == .OK, !panel.urls.isEmpty {
+            handleDroppedURLs(panel.urls)
         }
     }
 
@@ -306,6 +311,9 @@ final class AppState {
         if panel.runModal() == .OK, let url = panel.url {
             do {
                 let imported = try CustomLUTStore.importCube(from: url)
+                if case let .custom(_, fileName) = imported {
+                    pipeline.invalidateCustomCubeCache(fileName: fileName)
+                }
                 customLooks = CustomLUTStore.listCustomLooks()
                 updateCurrentEdit(recordUndo: true) { $0.look = imported }
                 refreshLookThumbnails()
@@ -317,8 +325,9 @@ final class AppState {
 
     // MARK: - Rendering & Prefetch
 
-    func toggleShowOriginal() {
-        showOriginal.toggle()
+    func setShowOriginal(_ showing: Bool) {
+        guard showOriginal != showing else { return }
+        showOriginal = showing
         if showOriginal,
            let item = session.selectedItem,
            item.isRAW,
@@ -335,6 +344,10 @@ final class AppState {
         } else {
             rerenderCurrentFromBase()
         }
+    }
+
+    func toggleShowOriginal() {
+        setShowOriginal(!showOriginal)
     }
 
     func loadSelectedPhoto(refreshLookThumbnails shouldRefreshThumbs: Bool = true, prefetch shouldPrefetch: Bool = true) {

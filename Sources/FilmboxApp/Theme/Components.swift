@@ -178,7 +178,7 @@ struct ToolboxSlider: View {
                 .frame(height: 22)
                 .contentShape(Rectangle())
                 .gesture(
-                    DragGesture(minimumDistance: 0)
+                    DragGesture(minimumDistance: 2)
                         .onChanged { drag in
                             if !isDragging {
                                 isDragging = true

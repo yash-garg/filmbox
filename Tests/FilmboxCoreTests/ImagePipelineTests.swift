@@ -71,6 +71,8 @@ private func writeSyntheticJPEG(to url: URL, width: Int = 120, height: Int = 80,
     let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any]
     let dateOriginal = exif?[kCGImagePropertyExifDateTimeOriginal] as? String
     #expect(dateOriginal == "2026:12:25 14:30:00")
+    #expect((exif?[kCGImagePropertyExifPixelXDimension] as? Int) == 80)
+    #expect((exif?[kCGImagePropertyExifPixelYDimension] as? Int) == 120)
     #expect(props[kCGImagePropertyGPSDictionary] == nil)
     #expect((props[kCGImagePropertyOrientation] as? Int ?? 1) == 1)
 

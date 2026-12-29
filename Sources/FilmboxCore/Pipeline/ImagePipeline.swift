@@ -35,32 +35,50 @@ public final class ImagePipeline: @unchecked Sendable {
         }
     }
 
+    public func invalidateCustomCubeCache(fileName: String) {
+        lock.lock()
+        customCubeCache.removeValue(forKey: fileName)
+        lock.unlock()
+    }
+
     // MARK: - Loading Base Image
 
-    public func loadBaseImage(for item: PhotoItem, edit: PhotoEdit, maxLongEdge: Int?) -> CIImage? {
+    public func loadBaseImageWithStatus(for item: PhotoItem, edit: PhotoEdit, maxLongEdge: Int?) -> (image: CIImage, decodedAsRAW: Bool)? {
         if item.isRAW {
-            guard let rawFilter = CIRAWFilter(imageURL: item.sourceURL) else {
-                return loadRasterImage(url: item.sourceURL, maxLongEdge: maxLongEdge)
-            }
-            if let maxLongEdge, item.pixelWidth > 0, item.pixelHeight > 0 {
-                let longEdge = max(item.pixelWidth, item.pixelHeight)
-                if longEdge > maxLongEdge {
-                    rawFilter.scaleFactor = Float(maxLongEdge) / Float(longEdge)
+            if let rawFilter = CIRAWFilter(imageURL: item.sourceURL) {
+                if let maxLongEdge, item.pixelWidth > 0, item.pixelHeight > 0 {
+                    let longEdge = max(item.pixelWidth, item.pixelHeight)
+                    if longEdge > maxLongEdge {
+                        rawFilter.scaleFactor = Float(maxLongEdge) / Float(longEdge)
+                    }
+                }
+                rawFilter.exposure = Float(edit.light.exposure)
+                if abs(edit.light.warmth) > 0.01 {
+                    let baseTemp = rawFilter.neutralTemperature
+                    rawFilter.neutralTemperature = max(2000, min(50000, baseTemp + Float(edit.light.warmth * 28.0)))
+                }
+                if abs(edit.light.tint) > 0.01 {
+                    let baseTint = rawFilter.neutralTint
+                    rawFilter.neutralTint = max(-150, min(150, baseTint + Float(edit.light.tint * 1.2)))
+                }
+                if let output = rawFilter.outputImage {
+                    return (output, true)
                 }
             }
-            rawFilter.exposure = Float(edit.light.exposure)
-            if abs(edit.light.warmth) > 0.01 {
-                let baseTemp = rawFilter.neutralTemperature
-                rawFilter.neutralTemperature = max(2000, min(50000, baseTemp + Float(edit.light.warmth * 28.0)))
+            guard let fallback = loadRasterImage(url: item.sourceURL, maxLongEdge: maxLongEdge) else {
+                return nil
             }
-            if abs(edit.light.tint) > 0.01 {
-                let baseTint = rawFilter.neutralTint
-                rawFilter.neutralTint = max(-150, min(150, baseTint + Float(edit.light.tint * 1.2)))
-            }
-            return rawFilter.outputImage
+            return (fallback, false)
         } else {
-            return loadRasterImage(url: item.sourceURL, maxLongEdge: maxLongEdge)
+            guard let raster = loadRasterImage(url: item.sourceURL, maxLongEdge: maxLongEdge) else {
+                return nil
+            }
+            return (raster, false)
         }
+    }
+
+    public func loadBaseImage(for item: PhotoItem, edit: PhotoEdit, maxLongEdge: Int?) -> CIImage? {
+        loadBaseImageWithStatus(for: item, edit: edit, maxLongEdge: maxLongEdge)?.image
     }
 
     private func loadRasterImage(url: URL, maxLongEdge: Int?) -> CIImage? {
@@ -174,10 +192,10 @@ public final class ImagePipeline: @unchecked Sendable {
     }
 
     public func renderPreview(for item: PhotoItem, edit: PhotoEdit, maxLongEdge: Int, applyCrop: Bool) -> CIImage? {
-        guard let base = loadBaseImage(for: item, edit: edit, maxLongEdge: maxLongEdge) else {
+        guard let loaded = loadBaseImageWithStatus(for: item, edit: edit, maxLongEdge: maxLongEdge) else {
             return nil
         }
-        return render(baseImage: base, isRAW: item.isRAW, edit: edit, applyCrop: applyCrop)
+        return render(baseImage: loaded.image, isRAW: loaded.decodedAsRAW, edit: edit, applyCrop: applyCrop)
     }
 
     public func renderThumbnailCGImage(baseImage: CIImage, look: LookID) -> CGImage? {
@@ -247,10 +265,10 @@ public final class ImagePipeline: @unchecked Sendable {
     ) throws -> URL {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
-        guard let base = loadBaseImage(for: item, edit: edit, maxLongEdge: nil) else {
+        guard let loaded = loadBaseImageWithStatus(for: item, edit: edit, maxLongEdge: nil) else {
             throw ImagePipelineError.failedToLoadSource(item.sourceURL)
         }
-        var rendered = render(baseImage: base, isRAW: item.isRAW, edit: edit, applyCrop: true)
+        var rendered = render(baseImage: loaded.image, isRAW: loaded.decodedAsRAW, edit: edit, applyCrop: true)
 
         if let maxEdge = settings.maxLongEdge {
             let longEdge = max(rendered.extent.width, rendered.extent.height)
@@ -270,7 +288,12 @@ public final class ImagePipeline: @unchecked Sendable {
             throw ImagePipelineError.failedToRenderCGImage
         }
 
-        var metadata = sanitizedMetadata(from: item.sourceURL, removeLocation: settings.removeLocation)
+        var metadata = sanitizedMetadata(
+            from: item.sourceURL,
+            outputWidth: cgImage.width,
+            outputHeight: cgImage.height,
+            removeLocation: settings.removeLocation
+        )
         if settings.format.supportsQuality {
             metadata[kCGImageDestinationLossyCompressionQuality] = settings.quality.compressionFactor
         }
@@ -437,7 +460,12 @@ public final class ImagePipeline: @unchecked Sendable {
         return data as Data
     }
 
-    private func sanitizedMetadata(from sourceURL: URL, removeLocation: Bool) -> [CFString: Any] {
+    private func sanitizedMetadata(
+        from sourceURL: URL,
+        outputWidth: Int,
+        outputHeight: Int,
+        removeLocation: Bool
+    ) -> [CFString: Any] {
         var result: [CFString: Any] = [kCGImagePropertyOrientation: 1]
         guard let source = CGImageSourceCreateWithURL(sourceURL as CFURL, nil),
               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
@@ -445,7 +473,9 @@ public final class ImagePipeline: @unchecked Sendable {
             return result
         }
 
-        if let exif = props[kCGImagePropertyExifDictionary] {
+        if var exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any] {
+            exif[kCGImagePropertyExifPixelXDimension] = outputWidth
+            exif[kCGImagePropertyExifPixelYDimension] = outputHeight
             result[kCGImagePropertyExifDictionary] = exif
         }
         if var tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {

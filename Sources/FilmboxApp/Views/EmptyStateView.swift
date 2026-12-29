@@ -23,8 +23,8 @@ struct EmptyStateView: View {
             }
 
             ToolboxButton(
-                title: "Open folder",
-                systemImage: "folder",
+                title: "Open photo or folder",
+                systemImage: "photo.on.rectangle.angled",
                 role: .primary
             ) {
                 state.presentOpenFolderPanel()

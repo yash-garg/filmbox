@@ -9,6 +9,7 @@ struct MetalCanvasView: NSViewRepresentable {
     let image: CIImage?
     let pipeline: ImagePipeline
     let zoomToActualPixels: Bool
+    var panOffset: CGSize = .zero
 
     func makeCoordinator() -> Coordinator {
         Coordinator(pipeline: pipeline)
@@ -34,6 +35,7 @@ struct MetalCanvasView: NSViewRepresentable {
     func updateNSView(_ nsView: MTKView, context: Context) {
         context.coordinator.image = image
         context.coordinator.zoomToActualPixels = zoomToActualPixels
+        context.coordinator.panOffset = panOffset
         nsView.setNeedsDisplay(nsView.bounds)
     }
 
@@ -43,6 +45,7 @@ struct MetalCanvasView: NSViewRepresentable {
         let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
         var image: CIImage?
         var zoomToActualPixels: Bool = false
+        var panOffset: CGSize = .zero
 
         init(pipeline: ImagePipeline) {
             self.pipeline = pipeline
@@ -80,8 +83,11 @@ struct MetalCanvasView: NSViewRepresentable {
 
                 let scaledW = imgExtent.width * scale
                 let scaledH = imgExtent.height * scale
-                let offsetX = (drawableSize.width - scaledW) / 2.0
-                let offsetY = (drawableSize.height - scaledH) / 2.0
+                let backingScale = max(1.0, view.layer?.contentsScale ?? 2.0)
+                let panX = zoomToActualPixels ? panOffset.width * backingScale : 0
+                let panY = zoomToActualPixels ? -panOffset.height * backingScale : 0
+                let offsetX = (drawableSize.width - scaledW) / 2.0 + panX
+                let offsetY = (drawableSize.height - scaledH) / 2.0 + panY
 
                 let transform = CGAffineTransform(translationX: offsetX, y: offsetY)
                     .scaledBy(x: scale, y: scale)

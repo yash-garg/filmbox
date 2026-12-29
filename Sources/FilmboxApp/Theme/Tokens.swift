@@ -46,12 +46,15 @@ enum ToolboxTheme {
     static let label = Font.custom(fontFamily, size: 11).weight(.semibold).monospacedDigit()
 
     static func registerFonts() {
-        guard let urls = Bundle.module.urls(forResourcesWithExtension: "ttf", subdirectory: "Fonts")
-            ?? Bundle.module.urls(forResourcesWithExtension: "ttf", subdirectory: nil)
-        else {
+        let fontURLs: [URL]
+        if let nested = Bundle.module.urls(forResourcesWithExtension: "ttf", subdirectory: "Fonts"), !nested.isEmpty {
+            fontURLs = nested
+        } else if let top = Bundle.module.urls(forResourcesWithExtension: "ttf", subdirectory: nil), !top.isEmpty {
+            fontURLs = top
+        } else {
             return
         }
-        for url in urls {
+        for url in fontURLs {
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
     }

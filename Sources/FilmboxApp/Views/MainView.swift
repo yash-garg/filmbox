@@ -1,9 +1,13 @@
+import AppKit
 import FilmboxCore
 import SwiftUI
 
 struct MainView: View {
     @Bindable var state: AppState
     @State private var isDropTargeted = false
+    @State private var panOffset: CGSize = .zero
+    @State private var dragStartPan: CGSize = .zero
+    @State private var spaceMonitor: Any?
 
     var body: some View {
         Group {
@@ -45,6 +49,25 @@ struct MainView: View {
         }
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             handleDrop(providers: providers)
+        }
+        .onChange(of: state.session.selectedID) { _, _ in
+            panOffset = .zero
+            dragStartPan = .zero
+        }
+        .onChange(of: state.zoomToActualPixels) { _, isZoomed in
+            if !isZoomed {
+                panOffset = .zero
+                dragStartPan = .zero
+            }
+        }
+        .onAppear {
+            installSpaceHoldMonitor()
+        }
+        .onDisappear {
+            if let monitor = spaceMonitor {
+                NSEvent.removeMonitor(monitor)
+                spaceMonitor = nil
+            }
         }
     }
 
@@ -88,12 +111,30 @@ struct MainView: View {
             MetalCanvasView(
                 image: state.currentRenderedImage,
                 pipeline: state.pipeline,
-                zoomToActualPixels: state.zoomToActualPixels
+                zoomToActualPixels: state.zoomToActualPixels,
+                panOffset: panOffset
             )
             .padding(ToolboxTheme.s4)
+            .gesture(
+                DragGesture(minimumDistance: 2)
+                    .onChanged { value in
+                        guard state.zoomToActualPixels, state.activeTab != .crop else { return }
+                        panOffset = CGSize(
+                            width: dragStartPan.width + value.translation.width,
+                            height: dragStartPan.height + value.translation.height
+                        )
+                    }
+                    .onEnded { _ in
+                        dragStartPan = panOffset
+                    }
+            )
             .onTapGesture(count: 2) {
                 if state.activeTab != .crop {
                     state.zoomToActualPixels.toggle()
+                    if !state.zoomToActualPixels {
+                        panOffset = .zero
+                        dragStartPan = .zero
+                    }
                 }
             }
 
@@ -119,7 +160,7 @@ struct MainView: View {
                     if state.showOriginal {
                         OverlayTag(text: "Original", showDot: true)
                     } else if state.isLoadingWorkingImage {
-                        OverlayTag(text: "Loading RAW")
+                        OverlayTag(text: state.session.selectedItem?.isRAW == true ? "Loading RAW" : "Loading")
                     } else if state.zoomToActualPixels {
                         OverlayTag(text: "100%")
                     }
@@ -228,6 +269,30 @@ struct MainView: View {
                 }
                 .help("Export photos (⌘E)")
             }
+        }
+    }
+
+    private func installSpaceHoldMonitor() {
+        guard spaceMonitor == nil else { return }
+        spaceMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { event in
+            // Spacebar keyCode is 49; ignore when export sheet is open or modifiers are held
+            guard event.keyCode == 49,
+                  event.modifierFlags.intersection([.command, .option, .control]).isEmpty,
+                  !state.showExportSheet,
+                  state.session.selectedItem != nil
+            else {
+                return event
+            }
+            if event.type == .keyDown {
+                if !event.isARepeat {
+                    state.setShowOriginal(true)
+                }
+                return nil
+            } else if event.type == .keyUp {
+                state.setShowOriginal(false)
+                return nil
+            }
+            return event
         }
     }
 

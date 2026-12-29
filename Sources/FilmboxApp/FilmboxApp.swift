@@ -42,7 +42,7 @@ struct FilmboxApp: App {
         .defaultSize(width: 1360, height: 860)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Open Folder…") {
+                Button("Open…") {
                     appState.presentOpenFolderPanel()
                 }
                 .keyboardShortcut("o", modifiers: .command)
@@ -107,7 +107,6 @@ struct FilmboxApp: App {
                 Button(appState.showOriginal ? "Show Edited" : "Show Original") {
                     appState.toggleShowOriginal()
                 }
-                .keyboardShortcut(.space, modifiers: [])
                 .disabled(appState.session.selectedItem == nil || appState.showExportSheet)
 
                 Divider()
