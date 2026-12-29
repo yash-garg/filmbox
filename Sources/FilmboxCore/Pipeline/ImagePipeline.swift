@@ -1,0 +1,445 @@
+import CoreGraphics
+import CoreImage
+import CoreImage.CIFilterBuiltins
+import Foundation
+import ImageIO
+import Metal
+import UniformTypeIdentifiers
+
+public enum ImagePipelineError: Error, Sendable {
+    case failedToLoadSource(URL)
+    case failedToRenderCGImage
+    case failedToCreateDestination(URL)
+    case failedToFinalizeExport(URL)
+}
+
+public final class ImagePipeline: @unchecked Sendable {
+    public let device: MTLDevice?
+    public let context: CIContext
+    private let srgbColorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+    private let lock = NSLock()
+    private var customCubeCache: [String: ColorCube] = [:]
+
+    public init() {
+        let mtlDevice = MTLCreateSystemDefaultDevice()
+        self.device = mtlDevice
+        let options: [CIContextOption: Any] = [
+            .workingColorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!,
+            .workingFormat: CIFormat.RGBAh,
+            .cacheIntermediates: true
+        ]
+        if let mtlDevice {
+            self.context = CIContext(mtlDevice: mtlDevice, options: options)
+        } else {
+            self.context = CIContext(options: options)
+        }
+    }
+
+    // MARK: - Loading Base Image
+
+    public func loadBaseImage(for item: PhotoItem, edit: PhotoEdit, maxLongEdge: Int?) -> CIImage? {
+        if item.isRAW {
+            guard let rawFilter = CIRAWFilter(imageURL: item.sourceURL) else {
+                return loadRasterImage(url: item.sourceURL, maxLongEdge: maxLongEdge)
+            }
+            if let maxLongEdge, item.pixelWidth > 0, item.pixelHeight > 0 {
+                let longEdge = max(item.pixelWidth, item.pixelHeight)
+                if longEdge > maxLongEdge {
+                    rawFilter.scaleFactor = Float(maxLongEdge) / Float(longEdge)
+                }
+            }
+            rawFilter.exposure = Float(edit.light.exposure)
+            if abs(edit.light.warmth) > 0.01 {
+                let baseTemp = rawFilter.neutralTemperature
+                rawFilter.neutralTemperature = max(2000, min(50000, baseTemp + Float(edit.light.warmth * 28.0)))
+            }
+            if abs(edit.light.tint) > 0.01 {
+                let baseTint = rawFilter.neutralTint
+                rawFilter.neutralTint = max(-150, min(150, baseTint + Float(edit.light.tint * 1.2)))
+            }
+            return rawFilter.outputImage
+        } else {
+            return loadRasterImage(url: item.sourceURL, maxLongEdge: maxLongEdge)
+        }
+    }
+
+    private func loadRasterImage(url: URL, maxLongEdge: Int?) -> CIImage? {
+        guard var image = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) else {
+            return nil
+        }
+        if let maxLongEdge {
+            let longEdge = max(image.extent.width, image.extent.height)
+            if longEdge > CGFloat(maxLongEdge) && longEdge > 0 {
+                let scale = CGFloat(maxLongEdge) / longEdge
+                let lanczos = CIFilter.lanczosScaleTransform()
+                lanczos.inputImage = image
+                lanczos.scale = Float(scale)
+                lanczos.aspectRatio = 1.0
+                if let scaled = lanczos.outputImage {
+                    image = scaled
+                }
+            }
+        }
+        return image
+    }
+
+    // MARK: - Full Filter Chain
+
+    public func render(baseImage: CIImage, isRAW: Bool, edit: PhotoEdit, applyCrop: Bool) -> CIImage {
+        var image = baseImage
+
+        // Normalize origin to (0, 0)
+        if image.extent.origin != .zero {
+            image = image.transformed(by: CGAffineTransform(translationX: -image.extent.origin.x, y: -image.extent.origin.y))
+        }
+
+        // 1. Light adjustments (for RAW, exposure + warmth/tint are already applied in linear RAW space)
+        if !isRAW {
+            if abs(edit.light.exposure) > 0.001 {
+                let f = CIFilter.exposureAdjust()
+                f.inputImage = image
+                f.ev = Float(edit.light.exposure)
+                if let out = f.outputImage { image = out }
+            }
+            if abs(edit.light.warmth) > 0.01 || abs(edit.light.tint) > 0.01 {
+                let f = CIFilter.temperatureAndTint()
+                f.inputImage = image
+                f.neutral = CIVector(x: 6500, y: 0)
+                let targetTemp = max(2000, min(15000, 6500.0 + edit.light.warmth * 28.0))
+                let targetTint = max(-150, min(150, edit.light.tint * 1.2))
+                f.targetNeutral = CIVector(x: targetTemp, y: targetTint)
+                if let out = f.outputImage { image = out }
+            }
+        }
+
+        if abs(edit.light.highlights) > 0.01 || abs(edit.light.shadows) > 0.01 {
+            let f = CIFilter.highlightShadowAdjust()
+            f.inputImage = image
+            // CIHighlightShadowAdjust defaults: highlightAmount = 1.0 (lower recovers highlights), shadowAmount = 0.0 (-1..1)
+            f.highlightAmount = Float(max(0.0, min(1.0, 1.0 - max(0, -edit.light.highlights) / 100.0)))
+            f.shadowAmount = Float(max(-1.0, min(1.0, edit.light.shadows / 100.0)))
+            if let out = f.outputImage { image = out }
+            // Positive highlights boost gentle exposure lift in upper tones via gamma
+            if edit.light.highlights > 0.01 {
+                let gamma = CIFilter.gammaAdjust()
+                gamma.inputImage = image
+                gamma.power = Float(max(0.75, 1.0 - (edit.light.highlights / 100.0) * 0.18))
+                if let out = gamma.outputImage { image = out }
+            }
+        }
+
+        if abs(edit.light.contrast) > 0.01 {
+            let f = CIFilter.colorControls()
+            f.inputImage = image
+            f.contrast = Float(max(0.5, 1.0 + (edit.light.contrast / 100.0) * 0.45))
+            if let out = f.outputImage { image = out }
+        }
+
+        if abs(edit.light.vibrance) > 0.01 {
+            let f = CIFilter.vibrance()
+            f.inputImage = image
+            f.amount = Float(edit.light.vibrance / 100.0)
+            if let out = f.outputImage { image = out }
+        }
+
+        // 2. 3D LUT (Look) + Strength blend
+        if edit.lookStrength > 0.001, let cube = resolveCube(for: edit.look) {
+            let lutFilter = CIFilter.colorCubeWithColorSpace()
+            lutFilter.inputImage = image
+            lutFilter.cubeDimension = Float(cube.dimension)
+            lutFilter.cubeData = cube.rgbaFloatData
+            lutFilter.colorSpace = srgbColorSpace
+            if let graded = lutFilter.outputImage {
+                if edit.lookStrength >= 0.999 {
+                    image = graded
+                } else {
+                    let blend = CIFilter.dissolveTransition()
+                    blend.inputImage = image
+                    blend.targetImage = graded
+                    blend.time = Float(min(max(edit.lookStrength, 0), 1))
+                    if let out = blend.outputImage { image = out }
+                }
+            }
+        }
+
+        // 3. Film grain (resolution-consistent)
+        if edit.grain != .off {
+            image = applyFilmGrain(to: image, level: edit.grain)
+        }
+
+        // 4. Geometry: quarter turns, horizontal flip, straighten, crop
+        image = applyGeometry(to: image, crop: edit.crop, applyCrop: applyCrop)
+        return image
+    }
+
+    public func renderPreview(for item: PhotoItem, edit: PhotoEdit, maxLongEdge: Int, applyCrop: Bool) -> CIImage? {
+        guard let base = loadBaseImage(for: item, edit: edit, maxLongEdge: maxLongEdge) else {
+            return nil
+        }
+        return render(baseImage: base, isRAW: item.isRAW, edit: edit, applyCrop: applyCrop)
+    }
+
+    public func renderThumbnailCGImage(baseImage: CIImage, look: LookID) -> CGImage? {
+        var edit = PhotoEdit.default
+        edit.look = look
+        let out = render(baseImage: baseImage, isRAW: false, edit: edit, applyCrop: false)
+        return context.createCGImage(out, from: out.extent, format: .RGBA8, colorSpace: srgbColorSpace)
+    }
+
+    // MARK: - Export & Size Estimation
+
+    public func estimateExportBytes(for item: PhotoItem, edit: PhotoEdit, settings: ExportSettings) -> Int? {
+        let sampleEdge = 640
+        guard let sampleCI = renderPreview(for: item, edit: edit, maxLongEdge: sampleEdge, applyCrop: true),
+              let cgImage = context.createCGImage(sampleCI, from: sampleCI.extent, format: .RGBA8, colorSpace: srgbColorSpace) else {
+            return nil
+        }
+        guard let encoded = encodeToMemory(cgImage: cgImage, format: settings.format, quality: settings.quality) else {
+            return nil
+        }
+
+        let cropped = item.croppedDimensions(for: edit.crop)
+        let targetW: Double
+        let targetH: Double
+        if cropped.width > 0 && cropped.height > 0 {
+            let longEdge = Double(max(cropped.width, cropped.height))
+            if let maxEdge = settings.maxLongEdge, longEdge > Double(maxEdge) {
+                let scale = Double(maxEdge) / longEdge
+                targetW = Double(cropped.width) * scale
+                targetH = Double(cropped.height) * scale
+            } else {
+                targetW = Double(cropped.width)
+                targetH = Double(cropped.height)
+            }
+        } else {
+            targetW = Double(cgImage.width)
+            targetH = Double(cgImage.height)
+        }
+
+        let samplePixels = max(1.0, Double(cgImage.width * cgImage.height))
+        let targetPixels = max(1.0, targetW * targetH)
+        let areaRatio = targetPixels / samplePixels
+        // Compression efficiency improves slightly at larger resolutions (~0.88 exponent for lossy)
+        let exponent = settings.format == .png ? 0.96 : 0.88
+        let estimated = Double(encoded.count) * pow(areaRatio, exponent)
+        return max(encoded.count, Int(estimated.rounded()))
+    }
+
+    public func export(
+        item: PhotoItem,
+        edit: PhotoEdit,
+        settings: ExportSettings,
+        toDirectory directory: URL
+    ) throws -> URL {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        guard let base = loadBaseImage(for: item, edit: edit, maxLongEdge: nil) else {
+            throw ImagePipelineError.failedToLoadSource(item.sourceURL)
+        }
+        var rendered = render(baseImage: base, isRAW: item.isRAW, edit: edit, applyCrop: true)
+
+        if let maxEdge = settings.maxLongEdge {
+            let longEdge = max(rendered.extent.width, rendered.extent.height)
+            if longEdge > CGFloat(maxEdge) && longEdge > 0 {
+                let scale = CGFloat(maxEdge) / longEdge
+                let lanczos = CIFilter.lanczosScaleTransform()
+                lanczos.inputImage = rendered
+                lanczos.scale = Float(scale)
+                lanczos.aspectRatio = 1.0
+                if let scaled = lanczos.outputImage {
+                    rendered = scaled
+                }
+            }
+        }
+
+        guard let cgImage = context.createCGImage(rendered, from: rendered.extent, format: .RGBA8, colorSpace: srgbColorSpace) else {
+            throw ImagePipelineError.failedToRenderCGImage
+        }
+
+        var metadata = sanitizedMetadata(from: item.sourceURL, removeLocation: settings.removeLocation)
+        if settings.format.supportsQuality {
+            metadata[kCGImageDestinationLossyCompressionQuality] = settings.quality.compressionFactor
+        }
+
+        let finalURL = Self.uniqueDestinationURL(
+            directory: directory,
+            stem: item.stem,
+            ext: settings.format.fileExtension
+        )
+        let tempURL = directory.appendingPathComponent(".\(UUID().uuidString).tmp.\(settings.format.fileExtension)")
+        defer { try? FileManager.default.removeItem(at: tempURL) }
+
+        guard let destination = CGImageDestinationCreateWithURL(
+            tempURL as CFURL,
+            settings.format.utType.identifier as CFString,
+            1,
+            nil
+        ) else {
+            throw ImagePipelineError.failedToCreateDestination(finalURL)
+        }
+
+        CGImageDestinationAddImage(destination, cgImage, metadata as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else {
+            throw ImagePipelineError.failedToFinalizeExport(finalURL)
+        }
+
+        try FileManager.default.moveItem(at: tempURL, to: finalURL)
+        return finalURL
+    }
+
+    public static func uniqueDestinationURL(directory: URL, stem: String, ext: String) -> URL {
+        let fm = FileManager.default
+        let first = directory.appendingPathComponent("\(stem).\(ext)")
+        if !fm.fileExists(atPath: first.path) {
+            return first
+        }
+        var suffix = 2
+        while true {
+            let candidate = directory.appendingPathComponent("\(stem)-\(suffix).\(ext)")
+            if !fm.fileExists(atPath: candidate.path) {
+                return candidate
+            }
+            suffix += 1
+        }
+    }
+
+    // MARK: - Private Helpers
+
+    private func resolveCube(for look: LookID) -> ColorCube? {
+        switch look {
+        case .builtIn(let builtIn):
+            return FujifilmLUTs.cube(for: builtIn)
+        case .custom(_, let fileName):
+            lock.lock()
+            if let cached = customCubeCache[fileName] {
+                lock.unlock()
+                return cached
+            }
+            lock.unlock()
+            guard let loaded = try? CustomLUTStore.loadCube(fileName: fileName) else { return nil }
+            lock.lock()
+            customCubeCache[fileName] = loaded
+            lock.unlock()
+            return loaded
+        }
+    }
+
+    private func applyFilmGrain(to image: CIImage, level: GrainLevel) -> CIImage {
+        let extent = image.extent
+        guard !extent.isEmpty else { return image }
+
+        let noise = CIFilter.randomGenerator().outputImage ?? CIImage.empty()
+        // Scale grain softly relative to image long edge so preview & export grain size match visually
+        let longEdge = max(extent.width, extent.height)
+        let grainScale = max(0.75, longEdge / 1600.0)
+        var grain = noise
+            .transformed(by: CGAffineTransform(scaleX: grainScale, y: grainScale))
+            .cropped(to: extent)
+
+        let mono = CIFilter.colorControls()
+        mono.inputImage = grain
+        mono.saturation = 0
+        if let out = mono.outputImage { grain = out }
+
+        let alphaScale = CIFilter.colorMatrix()
+        alphaScale.inputImage = grain
+        alphaScale.aVector = CIVector(x: 0, y: 0, z: 0, w: level.intensity)
+        if let out = alphaScale.outputImage { grain = out }
+
+        let blend = CIFilter.softLightBlendMode()
+        blend.inputImage = grain
+        blend.backgroundImage = image
+        return blend.outputImage?.cropped(to: extent) ?? image
+    }
+
+    private func applyGeometry(to input: CIImage, crop: CropSettings, applyCrop: Bool) -> CIImage {
+        var image = input
+
+        // 1. Quarter-turns CCW
+        let turns = ((crop.quarterTurnsCCW % 4) + 4) % 4
+        if turns != 0 {
+            let angle = CGFloat(turns) * (.pi / 2.0)
+            image = image.transformed(by: CGAffineTransform(rotationAngle: angle))
+            image = image.transformed(by: CGAffineTransform(translationX: -image.extent.origin.x, y: -image.extent.origin.y))
+        }
+
+        // 2. Horizontal flip
+        if crop.flippedHorizontal {
+            let w = image.extent.width
+            image = image.transformed(by: CGAffineTransform(scaleX: -1, y: 1).translatedBy(x: -w, y: 0))
+            image = image.transformed(by: CGAffineTransform(translationX: -image.extent.origin.x, y: -image.extent.origin.y))
+        }
+
+        // 3. Straighten (rotate around center and zoom in just enough to avoid empty corners)
+        if abs(crop.straightenDegrees) > 0.01 {
+            let w = image.extent.width
+            let h = image.extent.height
+            let rad = CGFloat(-crop.straightenDegrees) * .pi / 180.0
+            let absRad = abs(rad)
+            let sinA = sin(absRad)
+            let cosA = cos(absRad)
+            let scaleW = (w * cosA + h * sinA) / max(1, w)
+            let scaleH = (w * sinA + h * cosA) / max(1, h)
+            let zoom = max(scaleW, scaleH)
+
+            let cx = w / 2.0
+            let cy = h / 2.0
+            var transform = CGAffineTransform(translationX: cx, y: cy)
+            transform = transform.scaledBy(x: zoom, y: zoom)
+            transform = transform.rotated(by: rad)
+            transform = transform.translatedBy(x: -cx, y: -cy)
+
+            image = image.transformed(by: transform).cropped(to: CGRect(x: 0, y: 0, width: w, height: h))
+        }
+
+        // 4. Normalized crop rect (UI uses top-left origin; CoreImage uses bottom-left origin)
+        if applyCrop && crop.rect != .full {
+            let r = crop.rect.clamped()
+            let w = image.extent.width
+            let h = image.extent.height
+            let cropX = r.x * w
+            let cropW = r.width * w
+            let cropH = r.height * h
+            let cropY = (1.0 - r.y - r.height) * h
+            let rect = CGRect(x: cropX, y: cropY, width: cropW, height: cropH).integral
+            image = image.cropped(to: rect)
+            image = image.transformed(by: CGAffineTransform(translationX: -image.extent.origin.x, y: -image.extent.origin.y))
+        }
+
+        return image
+    }
+
+    private func encodeToMemory(cgImage: CGImage, format: ExportFormat, quality: ExportQuality) -> Data? {
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(data as CFMutableData, format.utType.identifier as CFString, 1, nil) else {
+            return nil
+        }
+        var opts: [CFString: Any] = [:]
+        if format.supportsQuality {
+            opts[kCGImageDestinationLossyCompressionQuality] = quality.compressionFactor
+        }
+        CGImageDestinationAddImage(dest, cgImage, opts as CFDictionary)
+        guard CGImageDestinationFinalize(dest) else { return nil }
+        return data as Data
+    }
+
+    private func sanitizedMetadata(from sourceURL: URL, removeLocation: Bool) -> [CFString: Any] {
+        var result: [CFString: Any] = [kCGImagePropertyOrientation: 1]
+        guard let source = CGImageSourceCreateWithURL(sourceURL as CFURL, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else {
+            return result
+        }
+
+        if let exif = props[kCGImagePropertyExifDictionary] {
+            result[kCGImagePropertyExifDictionary] = exif
+        }
+        if var tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
+            tiff[kCGImagePropertyTIFFOrientation] = 1
+            result[kCGImagePropertyTIFFDictionary] = tiff
+        }
+        if !removeLocation, let gps = props[kCGImagePropertyGPSDictionary] {
+            result[kCGImagePropertyGPSDictionary] = gps
+        }
+        return result
+    }
+}
