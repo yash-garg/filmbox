@@ -8,6 +8,10 @@
 
 Built natively in Swift 6, SwiftUI, CoreImage (`CIRAWFilter`), and Metal (`MTKView`) for Apple Silicon.
 
+<br>
+
+<img src="docs/screenshots/editor.png" alt="Filmbox editor showing a Sony ARW RAW photo graded with Kodachrome 64" width="900">
+
 </div>
 
 ---
