@@ -3,120 +3,120 @@ import SwiftUI
 
 @MainActor
 final class FilmboxAppDelegate: NSObject, NSApplicationDelegate {
-    var onOpenURLs: (([URL]) -> Void)?
-    var onWillTerminate: (() -> Void)?
+	var onOpenURLs: (([URL]) -> Void)?
+	var onWillTerminate: (() -> Void)?
 
-    func application(_: NSApplication, open urls: [URL]) {
-        onOpenURLs?(urls)
-    }
+	func application(_: NSApplication, open urls: [URL]) {
+		onOpenURLs?(urls)
+	}
 
-    func applicationWillTerminate(_: Notification) {
-        onWillTerminate?()
-    }
+	func applicationWillTerminate(_: Notification) {
+		onWillTerminate?()
+	}
 }
 
 @main
 struct FilmboxApp: App {
-    @NSApplicationDelegateAdaptor(FilmboxAppDelegate.self) private var appDelegate
-    @State private var appState = AppState()
+	@NSApplicationDelegateAdaptor(FilmboxAppDelegate.self) private var appDelegate
+	@State private var appState = AppState()
 
-    init() {
-        ToolboxTheme.registerFonts()
-        NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
-    }
+	init() {
+		ToolboxTheme.registerFonts()
+		NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
+	}
 
-    var body: some Scene {
-        WindowGroup {
-            MainView(state: appState)
-                .frame(minWidth: 980, minHeight: 640)
-                .onAppear {
-                    appDelegate.onOpenURLs = { [appState] urls in
-                        appState.handleDroppedURLs(urls)
-                    }
-                    appDelegate.onWillTerminate = { [appState] in
-                        appState.flushPendingSidecarSave()
-                    }
-                }
-        }
-        .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 1360, height: 860)
-        .commands {
-            CommandGroup(replacing: .newItem) {
-                Button("Open…") {
-                    appState.presentOpenFolderPanel()
-                }
-                .keyboardShortcut("o", modifiers: .command)
+	var body: some Scene {
+		WindowGroup {
+			MainView(state: appState)
+				.frame(minWidth: 980, minHeight: 640)
+				.onAppear {
+					appDelegate.onOpenURLs = { [appState] urls in
+						appState.handleDroppedURLs(urls)
+					}
+					appDelegate.onWillTerminate = { [appState] in
+						appState.flushPendingSidecarSave()
+					}
+				}
+		}
+		.windowStyle(.hiddenTitleBar)
+		.defaultSize(width: 1360, height: 860)
+		.commands {
+			CommandGroup(replacing: .newItem) {
+				Button("Open…") {
+					appState.presentOpenFolderPanel()
+				}
+				.keyboardShortcut("o", modifiers: .command)
 
-                Button("Export…") {
-                    appState.openExportSheet()
-                }
-                .keyboardShortcut("e", modifiers: .command)
-                .disabled(appState.session.selectedItem == nil || appState.showExportSheet)
-            }
+				Button("Export…") {
+					appState.openExportSheet()
+				}
+				.keyboardShortcut("e", modifiers: .command)
+				.disabled(appState.session.selectedItem == nil || appState.showExportSheet)
+			}
 
-            CommandGroup(replacing: .undoRedo) {
-                Button("Undo") {
-                    appState.undo()
-                }
-                .keyboardShortcut("z", modifiers: .command)
-                .disabled(!appState.session.canUndo || appState.showExportSheet)
+			CommandGroup(replacing: .undoRedo) {
+				Button("Undo") {
+					appState.undo()
+				}
+				.keyboardShortcut("z", modifiers: .command)
+				.disabled(!appState.session.canUndo || appState.showExportSheet)
 
-                Button("Redo") {
-                    appState.redo()
-                }
-                .keyboardShortcut("z", modifiers: [.command, .shift])
-                .disabled(!appState.session.canRedo || appState.showExportSheet)
-            }
+				Button("Redo") {
+					appState.redo()
+				}
+				.keyboardShortcut("z", modifiers: [.command, .shift])
+				.disabled(!appState.session.canRedo || appState.showExportSheet)
+			}
 
-            CommandGroup(after: .pasteboard) {
-                Divider()
-                Button("Copy Look") {
-                    appState.copyLook()
-                }
-                .keyboardShortcut("c", modifiers: [.command, .option])
-                .disabled(appState.session.selectedItem == nil || appState.showExportSheet)
+			CommandGroup(after: .pasteboard) {
+				Divider()
+				Button("Copy Look") {
+					appState.copyLook()
+				}
+				.keyboardShortcut("c", modifiers: [.command, .option])
+				.disabled(appState.session.selectedItem == nil || appState.showExportSheet)
 
-                Button("Paste Look") {
-                    appState.pasteLook()
-                }
-                .keyboardShortcut("v", modifiers: [.command, .option])
-                .disabled(appState.session.copiedLook == nil || appState.session.selectedItem == nil || appState.showExportSheet)
-            }
+				Button("Paste Look") {
+					appState.pasteLook()
+				}
+				.keyboardShortcut("v", modifiers: [.command, .option])
+				.disabled(appState.session.copiedLook == nil || appState.session.selectedItem == nil || appState.showExportSheet)
+			}
 
-            CommandMenu("Photo") {
-                Button("Previous Photo") {
-                    appState.selectPrevious()
-                }
-                .keyboardShortcut(.leftArrow, modifiers: [])
-                .disabled(appState.session.visibleItems.isEmpty || appState.showExportSheet)
+			CommandMenu("Photo") {
+				Button("Previous Photo") {
+					appState.selectPrevious()
+				}
+				.keyboardShortcut(.leftArrow, modifiers: [])
+				.disabled(appState.session.visibleItems.isEmpty || appState.showExportSheet)
 
-                Button("Next Photo") {
-                    appState.selectNext()
-                }
-                .keyboardShortcut(.rightArrow, modifiers: [])
-                .disabled(appState.session.visibleItems.isEmpty || appState.showExportSheet)
+				Button("Next Photo") {
+					appState.selectNext()
+				}
+				.keyboardShortcut(.rightArrow, modifiers: [])
+				.disabled(appState.session.visibleItems.isEmpty || appState.showExportSheet)
 
-                Divider()
+				Divider()
 
-                Button(appState.session.currentEdit.kept ? "Unmark Kept" : "Keep Photo") {
-                    appState.toggleKeep()
-                }
-                .keyboardShortcut("k", modifiers: [])
-                .disabled(appState.session.selectedItem == nil || appState.showExportSheet)
+				Button(appState.session.currentEdit.kept ? "Unmark Kept" : "Keep Photo") {
+					appState.toggleKeep()
+				}
+				.keyboardShortcut("k", modifiers: [])
+				.disabled(appState.session.selectedItem == nil || appState.showExportSheet)
 
-                Button(appState.showOriginal ? "Show Edited" : "Show Original") {
-                    appState.toggleShowOriginal()
-                }
-                .disabled(appState.session.selectedItem == nil || appState.showExportSheet)
+				Button(appState.showOriginal ? "Show Edited" : "Show Original") {
+					appState.toggleShowOriginal()
+				}
+				.disabled(appState.session.selectedItem == nil || appState.showExportSheet)
 
-                Divider()
+				Divider()
 
-                Button(appState.zoomToActualPixels ? "Zoom to Fit" : "Zoom to 100%") {
-                    appState.zoomToActualPixels.toggle()
-                }
-                .keyboardShortcut("0", modifiers: .command)
-                .disabled(appState.session.selectedItem == nil || appState.showExportSheet || appState.activeTab == .crop)
-            }
-        }
-    }
+				Button(appState.zoomToActualPixels ? "Zoom to Fit" : "Zoom to 100%") {
+					appState.zoomToActualPixels.toggle()
+				}
+				.keyboardShortcut("0", modifiers: .command)
+				.disabled(appState.session.selectedItem == nil || appState.showExportSheet || appState.activeTab == .crop)
+			}
+		}
+	}
 }

@@ -3,57 +3,57 @@ import Foundation
 import Testing
 
 private func makeItem(_ stem: String) -> PhotoItem {
-    PhotoItem(
-        id: stem,
-        stem: stem,
-        sourceURL: URL(fileURLWithPath: "/tmp/\(stem).arw"),
-        pairedJPEGURL: nil,
-        isRAW: true,
-        captureDate: nil,
-        pixelWidth: 6000,
-        pixelHeight: 4000
-    )
+	PhotoItem(
+		id: stem,
+		stem: stem,
+		sourceURL: URL(fileURLWithPath: "/tmp/\(stem).arw"),
+		pairedJPEGURL: nil,
+		isRAW: true,
+		captureDate: nil,
+		pixelWidth: 6000,
+		pixelHeight: 4000
+	)
 }
 
 @Test func undoRedoIsPerPhotoAndCopyPasteExcludesCrop() {
-    var session = PhotoSessionState(items: [makeItem("A"), makeItem("B")], edits: [:], selectedID: "A")
+	var session = PhotoSessionState(items: [makeItem("A"), makeItem("B")], edits: [:], selectedID: "A")
 
-    session.updateEdit(for: "A", recordUndo: true) {
-        $0.look = .builtIn(.classicNeg)
-        $0.light.exposure = 0.8
-        $0.crop.straightenDegrees = 3.5
-    }
-    session.copyLookFromSelected()
+	session.updateEdit(for: "A", recordUndo: true) {
+		$0.look = .builtIn(.classicNeg)
+		$0.light.exposure = 0.8
+		$0.crop.straightenDegrees = 3.5
+	}
+	session.copyLookFromSelected()
 
-    session.selectedID = "B"
-    session.updateEdit(for: "B", recordUndo: true) { $0.crop.straightenDegrees = -2.0 }
-    session.pasteLookToSelected()
+	session.selectedID = "B"
+	session.updateEdit(for: "B", recordUndo: true) { $0.crop.straightenDegrees = -2.0 }
+	session.pasteLookToSelected()
 
-    #expect(session.edit(for: "B").look == .builtIn(.classicNeg))
-    #expect(session.edit(for: "B").light.exposure == 0.8)
-    #expect(session.edit(for: "B").crop.straightenDegrees == -2.0)
+	#expect(session.edit(for: "B").look == .builtIn(.classicNeg))
+	#expect(session.edit(for: "B").light.exposure == 0.8)
+	#expect(session.edit(for: "B").crop.straightenDegrees == -2.0)
 
-    #expect(session.undo() == true)
-    #expect(session.edit(for: "B").look == .builtIn(.original))
-    #expect(session.edit(for: "A").look == .builtIn(.classicNeg))
+	#expect(session.undo() == true)
+	#expect(session.edit(for: "B").look == .builtIn(.original))
+	#expect(session.edit(for: "A").look == .builtIn(.classicNeg))
 
-    #expect(session.redo() == true)
-    #expect(session.edit(for: "B").look == .builtIn(.classicNeg))
+	#expect(session.redo() == true)
+	#expect(session.edit(for: "B").look == .builtIn(.classicNeg))
 }
 
 @Test func applyCurrentSpotsToAllCopiesLensDustSpotsAcrossFolder() {
-    var session = PhotoSessionState(items: [makeItem("A"), makeItem("B"), makeItem("C")], edits: [:], selectedID: "A")
-    let spot = SpotHeal(x: 0.25, y: 0.3, radius: 0.02)
-    session.updateEdit(for: "A", recordUndo: true) { $0.spots = [spot] }
+	var session = PhotoSessionState(items: [makeItem("A"), makeItem("B"), makeItem("C")], edits: [:], selectedID: "A")
+	let spot = SpotHeal(x: 0.25, y: 0.3, radius: 0.02)
+	session.updateEdit(for: "A", recordUndo: true) { $0.spots = [spot] }
 
-    let updatedCount = session.applyCurrentSpotsToAll()
-    #expect(updatedCount == 2)
-    #expect(session.edit(for: "B").spots.count == 1)
-    #expect(session.edit(for: "C").spots.count == 1)
-    #expect(session.edit(for: "B").spots[0].x == 0.25)
+	let updatedCount = session.applyCurrentSpotsToAll()
+	#expect(updatedCount == 2)
+	#expect(session.edit(for: "B").spots.count == 1)
+	#expect(session.edit(for: "C").spots.count == 1)
+	#expect(session.edit(for: "B").spots[0].x == 0.25)
 
-    // Undo works on photo B after batch apply
-    session.selectedID = "B"
-    #expect(session.undo() == true)
-    #expect(session.edit(for: "B").spots.isEmpty)
+	// Undo works on photo B after batch apply
+	session.selectedID = "B"
+	#expect(session.undo() == true)
+	#expect(session.edit(for: "B").spots.isEmpty)
 }

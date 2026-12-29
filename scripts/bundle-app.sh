@@ -20,6 +20,11 @@ mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$BIN_PATH" "$MACOS_DIR/Filmbox"
 chmod +x "$MACOS_DIR/Filmbox"
 
+# Copy AppIcon.icns if present
+if [ -f "$ROOT/Resources/AppIcon.icns" ]; then
+  cp "$ROOT/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
+fi
+
 # Copy SwiftPM resource bundle(s) if present
 for res in "$BIN_DIR"/*.bundle; do
   if [ -e "$res" ]; then
@@ -36,6 +41,8 @@ cat > "$CONTENTS/Info.plist" <<'PLIST'
   <string>en</string>
   <key>CFBundleExecutable</key>
   <string>Filmbox</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
   <key>CFBundleIdentifier</key>
   <string>com.yash.filmbox</string>
   <key>CFBundleInfoDictionaryVersion</key>

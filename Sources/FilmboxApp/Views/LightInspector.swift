@@ -2,116 +2,228 @@ import FilmboxCore
 import SwiftUI
 
 struct LightInspector: View {
-    @Bindable var state: AppState
+	@Bindable var state: AppState
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: ToolboxTheme.s5) {
-            VStack(alignment: .leading, spacing: ToolboxTheme.s3) {
-                SectionLabel("Tone")
+	private let wbColumns = [
+		GridItem(.flexible(), spacing: ToolboxTheme.s1),
+		GridItem(.flexible(), spacing: ToolboxTheme.s1),
+		GridItem(.flexible(), spacing: ToolboxTheme.s1),
+	]
 
-                ToolboxSlider(
-                    title: "Exposure",
-                    value: lightBinding(\.exposure, reloadRAW: true),
-                    range: -3.0 ... 3.0,
-                    defaultValue: 0,
-                    formatValue: { String(format: "%+.2f EV", $0) },
-                    onDragStart: { state.beginInteractiveEdit() },
-                    onDragEnd: { state.endInteractiveEdit() }
-                )
+	var body: some View {
+		VStack(alignment: .leading, spacing: ToolboxTheme.s5) {
+			// White Balance
+			VStack(alignment: .leading, spacing: ToolboxTheme.s3) {
+				SectionLabel("White balance")
 
-                ToolboxSlider(
-                    title: "Contrast",
-                    value: lightBinding(\.contrast),
-                    range: -100 ... 100,
-                    defaultValue: 0,
-                    formatValue: { signedInt($0) },
-                    onDragStart: { state.beginInteractiveEdit() },
-                    onDragEnd: { state.endInteractiveEdit() }
-                )
+				LazyVGrid(columns: wbColumns, spacing: ToolboxTheme.s1) {
+					ForEach(WhiteBalancePreset.allCases) { preset in
+						let isSelected = isPresetActive(preset)
+						Button {
+							applyWhiteBalance(preset)
+						} label: {
+							Text(preset.displayName)
+								.font(ToolboxTheme.small.weight(.semibold))
+								.foregroundStyle(isSelected ? ToolboxTheme.ink : ToolboxTheme.dim)
+								.frame(maxWidth: .infinity)
+								.frame(height: 30)
+								.background(
+									RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous)
+										.fill(isSelected ? ToolboxTheme.paper : ToolboxTheme.surface)
+								)
+						}
+						.buttonStyle(.plain)
+					}
+				}
+				.padding(ToolboxTheme.s1)
+				.background(
+					RoundedRectangle(cornerRadius: ToolboxTheme.rM, style: .continuous)
+						.fill(ToolboxTheme.surface)
+				)
 
-                ToolboxSlider(
-                    title: "Highlights",
-                    value: lightBinding(\.highlights),
-                    range: -100 ... 100,
-                    defaultValue: 0,
-                    formatValue: { signedInt($0) },
-                    onDragStart: { state.beginInteractiveEdit() },
-                    onDragEnd: { state.endInteractiveEdit() }
-                )
+				ToolboxSlider(
+					title: "Temperature",
+					value: lightBinding(\.warmth, reloadRAW: true),
+					range: -100 ... 100,
+					defaultValue: 0,
+					formatValue: { signedInt($0) },
+					onDragStart: { state.beginInteractiveEdit() },
+					onDragEnd: { state.endInteractiveEdit() }
+				)
 
-                ToolboxSlider(
-                    title: "Shadows",
-                    value: lightBinding(\.shadows),
-                    range: -100 ... 100,
-                    defaultValue: 0,
-                    formatValue: { signedInt($0) },
-                    onDragStart: { state.beginInteractiveEdit() },
-                    onDragEnd: { state.endInteractiveEdit() }
-                )
-            }
+				ToolboxSlider(
+					title: "Tint",
+					value: lightBinding(\.tint, reloadRAW: true),
+					range: -100 ... 100,
+					defaultValue: 0,
+					formatValue: { signedInt($0) },
+					onDragStart: { state.beginInteractiveEdit() },
+					onDragEnd: { state.endInteractiveEdit() }
+				)
+			}
 
-            VStack(alignment: .leading, spacing: ToolboxTheme.s3) {
-                SectionLabel("Color")
+			// Tone
+			VStack(alignment: .leading, spacing: ToolboxTheme.s3) {
+				SectionLabel("Tone")
 
-                ToolboxSlider(
-                    title: "Warmth",
-                    value: lightBinding(\.warmth, reloadRAW: true),
-                    range: -100 ... 100,
-                    defaultValue: 0,
-                    formatValue: { signedInt($0) },
-                    onDragStart: { state.beginInteractiveEdit() },
-                    onDragEnd: { state.endInteractiveEdit() }
-                )
+				ToolboxSlider(
+					title: "Exposure",
+					value: lightBinding(\.exposure, reloadRAW: true),
+					range: -3.0 ... 3.0,
+					defaultValue: 0,
+					formatValue: { String(format: "%+.2f EV", $0) },
+					onDragStart: { state.beginInteractiveEdit() },
+					onDragEnd: { state.endInteractiveEdit() }
+				)
 
-                ToolboxSlider(
-                    title: "Tint",
-                    value: lightBinding(\.tint, reloadRAW: true),
-                    range: -100 ... 100,
-                    defaultValue: 0,
-                    formatValue: { signedInt($0) },
-                    onDragStart: { state.beginInteractiveEdit() },
-                    onDragEnd: { state.endInteractiveEdit() }
-                )
+				ToolboxSlider(
+					title: "Contrast",
+					value: lightBinding(\.contrast),
+					range: -100 ... 100,
+					defaultValue: 0,
+					formatValue: { signedInt($0) },
+					onDragStart: { state.beginInteractiveEdit() },
+					onDragEnd: { state.endInteractiveEdit() }
+				)
 
-                ToolboxSlider(
-                    title: "Vibrance",
-                    value: lightBinding(\.vibrance),
-                    range: -100 ... 100,
-                    defaultValue: 0,
-                    formatValue: { signedInt($0) },
-                    onDragStart: { state.beginInteractiveEdit() },
-                    onDragEnd: { state.endInteractiveEdit() }
-                )
-            }
+				ToolboxSlider(
+					title: "Highlights",
+					value: lightBinding(\.highlights),
+					range: -100 ... 100,
+					defaultValue: 0,
+					formatValue: { signedInt($0) },
+					onDragStart: { state.beginInteractiveEdit() },
+					onDragEnd: { state.endInteractiveEdit() }
+				)
 
-            ToolboxButton(
-                title: "Reset light",
-                systemImage: "arrow.counterclockwise",
-                role: .secondary,
-                compact: true,
-                fullWidth: true
-            ) {
-                state.resetLight()
-            }
-            .disabled(state.session.currentEdit.light.isIdentity)
-            .opacity(state.session.currentEdit.light.isIdentity ? 0.45 : 1.0)
-        }
-    }
+				ToolboxSlider(
+					title: "Shadows",
+					value: lightBinding(\.shadows),
+					range: -100 ... 100,
+					defaultValue: 0,
+					formatValue: { signedInt($0) },
+					onDragStart: { state.beginInteractiveEdit() },
+					onDragEnd: { state.endInteractiveEdit() }
+				)
 
-    private func lightBinding(_ keyPath: WritableKeyPath<LightSettings, Double>, reloadRAW: Bool = false) -> Binding<Double> {
-        Binding(
-            get: { state.session.currentEdit.light[keyPath: keyPath] },
-            set: { newValue in
-                state.updateCurrentEdit(recordUndo: false, reloadRAWIfNeeded: reloadRAW) { edit in
-                    edit.light[keyPath: keyPath] = newValue
-                }
-            }
-        )
-    }
+				ToolboxSlider(
+					title: "Whites",
+					value: lightBinding(\.whites),
+					range: -100 ... 100,
+					defaultValue: 0,
+					formatValue: { signedInt($0) },
+					onDragStart: { state.beginInteractiveEdit() },
+					onDragEnd: { state.endInteractiveEdit() }
+				)
 
-    private func signedInt(_ value: Double) -> String {
-        let rounded = Int(value.rounded())
-        if rounded > 0 { return "+\(rounded)" }
-        return "\(rounded)"
-    }
+				ToolboxSlider(
+					title: "Blacks",
+					value: lightBinding(\.blacks),
+					range: -100 ... 100,
+					defaultValue: 0,
+					formatValue: { signedInt($0) },
+					onDragStart: { state.beginInteractiveEdit() },
+					onDragEnd: { state.endInteractiveEdit() }
+				)
+			}
+
+			// Color & Detail
+			VStack(alignment: .leading, spacing: ToolboxTheme.s3) {
+				SectionLabel("Color & detail")
+
+				ToolboxSlider(
+					title: "Vibrance",
+					value: lightBinding(\.vibrance),
+					range: -100 ... 100,
+					defaultValue: 0,
+					formatValue: { signedInt($0) },
+					onDragStart: { state.beginInteractiveEdit() },
+					onDragEnd: { state.endInteractiveEdit() }
+				)
+
+				ToolboxSlider(
+					title: "Saturation",
+					value: lightBinding(\.saturation),
+					range: -100 ... 100,
+					defaultValue: 0,
+					formatValue: { signedInt($0) },
+					onDragStart: { state.beginInteractiveEdit() },
+					onDragEnd: { state.endInteractiveEdit() }
+				)
+
+				ToolboxSlider(
+					title: "Clarity",
+					value: lightBinding(\.clarity),
+					range: -100 ... 100,
+					defaultValue: 0,
+					formatValue: { signedInt($0) },
+					onDragStart: { state.beginInteractiveEdit() },
+					onDragEnd: { state.endInteractiveEdit() }
+				)
+
+				ToolboxSlider(
+					title: "Sharpness",
+					value: lightBinding(\.sharpness),
+					range: 0 ... 100,
+					defaultValue: 0,
+					formatValue: { "\(Int($0.rounded()))" },
+					onDragStart: { state.beginInteractiveEdit() },
+					onDragEnd: { state.endInteractiveEdit() }
+				)
+
+				ToolboxSlider(
+					title: "Vignette",
+					value: lightBinding(\.vignette),
+					range: -100 ... 100,
+					defaultValue: 0,
+					formatValue: { signedInt($0) },
+					onDragStart: { state.beginInteractiveEdit() },
+					onDragEnd: { state.endInteractiveEdit() }
+				)
+			}
+
+			ToolboxButton(
+				title: "Reset light",
+				systemImage: "arrow.counterclockwise",
+				role: .secondary,
+				compact: true,
+				fullWidth: true
+			) {
+				state.resetLight()
+			}
+			.disabled(state.session.currentEdit.light.isIdentity)
+			.opacity(state.session.currentEdit.light.isIdentity ? 0.45 : 1.0)
+		}
+	}
+
+	private func isPresetActive(_ preset: WhiteBalancePreset) -> Bool {
+		let light = state.session.currentEdit.light
+		let target = preset.values
+		return abs(light.warmth - target.warmth) < 0.5 && abs(light.tint - target.tint) < 0.5
+	}
+
+	private func applyWhiteBalance(_ preset: WhiteBalancePreset) {
+		let target = preset.values
+		state.updateCurrentEdit(recordUndo: true, reloadRAWIfNeeded: true) { edit in
+			edit.light.warmth = target.warmth
+			edit.light.tint = target.tint
+		}
+	}
+
+	private func lightBinding(_ keyPath: WritableKeyPath<LightSettings, Double>, reloadRAW: Bool = false) -> Binding<Double> {
+		Binding(
+			get: { state.session.currentEdit.light[keyPath: keyPath] },
+			set: { newValue in
+				state.updateCurrentEdit(recordUndo: false, reloadRAWIfNeeded: reloadRAW) { edit in
+					edit.light[keyPath: keyPath] = newValue
+				}
+			}
+		)
+	}
+
+	private func signedInt(_ value: Double) -> String {
+		let rounded = Int(value.rounded())
+		if rounded > 0 { return "+\(rounded)" }
+		return "\(rounded)"
+	}
 }
