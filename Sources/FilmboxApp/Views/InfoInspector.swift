@@ -46,9 +46,16 @@ struct InfoInspector: View {
 				}
 
 				// File & size details
+				let decodeLabel: String = {
+					if state.session.selectedItem?.isRAW == true {
+						return state.currentDecodedAsRAW ? "True RAW (CIRAW 16-bit)" : "Embedded preview (fallback)"
+					}
+					return "Standard raster"
+				}()
 				let fileRows: [(String, String)] = [
 					("Name", metadata.fileName),
 					("Format", metadata.fileFormat),
+					("Decode", decodeLabel),
 					("Size", metadata.formattedFileSize),
 					("Dimensions", metadata.megapixels.map { "\(metadata.dimensions) · \($0)" } ?? metadata.dimensions),
 					metadata.colorProfile.map { ("Profile", $0) },

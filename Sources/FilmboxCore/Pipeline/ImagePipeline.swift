@@ -17,8 +17,16 @@ public final class ImagePipeline: @unchecked Sendable {
 	public let device: MTLDevice?
 	public let context: CIContext
 	private let srgbColorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+	private let displayP3ColorSpace = CGColorSpace(name: CGColorSpace.displayP3)!
 	private let lock = NSLock()
 	private var customCubeCache: [String: ColorCube] = [:]
+
+	public func cgColorSpace(for space: OutputColorSpace) -> CGColorSpace {
+		switch space {
+		case .displayP3: displayP3ColorSpace
+		case .sRGB: srgbColorSpace
+		}
+	}
 
 	public init() {
 		let mtlDevice = MTLCreateSystemDefaultDevice()
@@ -53,6 +61,10 @@ public final class ImagePipeline: @unchecked Sendable {
 					}
 				}
 				rawFilter.exposure = Float(edit.light.exposure)
+				if edit.rawFlat {
+					rawFilter.boostAmount = 0.0
+					rawFilter.boostShadowAmount = 0.0
+				}
 				if abs(edit.light.warmth) > 0.01 {
 					let baseTemp = rawFilter.neutralTemperature
 					rawFilter.neutralTemperature = max(2000, min(50000, baseTemp + Float(edit.light.warmth * 28.0)))
@@ -345,7 +357,8 @@ public final class ImagePipeline: @unchecked Sendable {
 			}
 		}
 
-		guard let cgImage = context.createCGImage(rendered, from: rendered.extent, format: .RGBA8, colorSpace: srgbColorSpace) else {
+		let outputSpace = cgColorSpace(for: edit.colorSpace)
+		guard let cgImage = context.createCGImage(rendered, from: rendered.extent, format: .RGBA8, colorSpace: outputSpace) else {
 			throw ImagePipelineError.failedToRenderCGImage
 		}
 

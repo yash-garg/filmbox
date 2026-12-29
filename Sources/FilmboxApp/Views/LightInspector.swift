@@ -12,6 +12,37 @@ struct LightInspector: View {
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: ToolboxTheme.s5) {
+			// RAW Decode & Color Space
+			VStack(alignment: .leading, spacing: ToolboxTheme.s3) {
+				if state.session.selectedItem?.isRAW == true {
+					SectionLabel("RAW profile")
+					ToolboxSegmented(
+						options: [false, true],
+						selection: Binding(
+							get: { state.session.currentEdit.rawFlat },
+							set: { flat in
+								state.updateCurrentEdit(recordUndo: true, reloadRAWIfNeeded: true) { $0.rawFlat = flat }
+							}
+						),
+						label: { $0 ? "Flat RAW" : "Standard" },
+						compact: true
+					)
+				}
+
+				SectionLabel("Color space")
+				ToolboxSegmented(
+					options: OutputColorSpace.allCases,
+					selection: Binding(
+						get: { state.session.currentEdit.colorSpace },
+						set: { space in
+							state.updateCurrentEdit(recordUndo: true) { $0.colorSpace = space }
+						}
+					),
+					label: { $0.displayName },
+					compact: true
+				)
+			}
+
 			// White Balance
 			VStack(alignment: .leading, spacing: ToolboxTheme.s3) {
 				SectionLabel("White balance")

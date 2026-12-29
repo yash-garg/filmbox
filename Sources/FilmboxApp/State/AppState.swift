@@ -45,6 +45,7 @@ final class AppState {
 
 	// Rendered preview state
 	var currentBaseImage: CIImage?
+	var currentDecodedAsRAW: Bool = false
 	var currentOriginalBaseImage: CIImage?
 	var currentBaseRAWLight: (exposure: Double, warmth: Double, tint: Double)?
 	var currentRenderedImage: CIImage?
@@ -268,7 +269,8 @@ final class AppState {
 
 		let needsRAWReload = reloadRAWIfNeeded
 			&& (session.selectedItem?.isRAW == true)
-			&& (before.light.exposure != after.light.exposure
+			&& (before.rawFlat != after.rawFlat
+				|| before.light.exposure != after.light.exposure
 				|| before.light.warmth != after.light.warmth
 				|| before.light.tint != after.light.tint)
 
@@ -441,19 +443,20 @@ final class AppState {
 
 		loadTask = Task { [weak self] in
 			guard let self else { return }
-			let base = await cache.workingImage(for: item, edit: edit, maxLongEdge: 2048)
+			let loaded = await cache.workingImageWithStatus(for: item, edit: edit, maxLongEdge: 2048)
 			guard !Task.isCancelled else { return }
-			currentBaseImage = base
-			if item.isRAW {
+			currentBaseImage = loaded?.image
+			currentDecodedAsRAW = loaded?.decodedAsRAW ?? false
+			if currentDecodedAsRAW {
 				currentBaseRAWLight = (edit.light.exposure, edit.light.warmth, edit.light.tint)
-				if edit.light.exposure == 0, edit.light.warmth == 0, edit.light.tint == 0 {
-					currentOriginalBaseImage = base
+				if !edit.rawFlat, edit.light.exposure == 0, edit.light.warmth == 0, edit.light.tint == 0 {
+					currentOriginalBaseImage = loaded?.image
 				} else {
 					currentOriginalBaseImage = nil
 				}
 			} else {
 				currentBaseRAWLight = nil
-				currentOriginalBaseImage = base
+				currentOriginalBaseImage = loaded?.image
 			}
 			isLoadingWorkingImage = false
 			rerenderCurrentFromBase()

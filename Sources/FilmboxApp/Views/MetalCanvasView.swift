@@ -9,6 +9,7 @@ struct MetalCanvasView: NSViewRepresentable {
 	let image: CIImage?
 	let pipeline: ImagePipeline
 	let zoomToActualPixels: Bool
+	var colorSpace: OutputColorSpace = .displayP3
 	var panOffset: CGSize = .zero
 
 	func makeCoordinator() -> Coordinator {
@@ -35,14 +36,16 @@ struct MetalCanvasView: NSViewRepresentable {
 	func updateNSView(_ nsView: MTKView, context: Context) {
 		context.coordinator.image = image
 		context.coordinator.zoomToActualPixels = zoomToActualPixels
+		context.coordinator.outputColorSpace = colorSpace
 		context.coordinator.panOffset = panOffset
+		nsView.colorspace = pipeline.cgColorSpace(for: colorSpace)
 		nsView.setNeedsDisplay(nsView.bounds)
 	}
 
 	final class Coordinator: NSObject, MTKViewDelegate {
 		let pipeline: ImagePipeline
 		let commandQueue: MTLCommandQueue?
-		let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+		var outputColorSpace: OutputColorSpace = .displayP3
 		var image: CIImage?
 		var zoomToActualPixels: Bool = false
 		var panOffset: CGSize = .zero
@@ -109,7 +112,7 @@ struct MetalCanvasView: NSViewRepresentable {
 					to: drawable.texture,
 					commandBuffer: commandBuffer,
 					bounds: bounds,
-					colorSpace: colorSpace
+					colorSpace: pipeline.cgColorSpace(for: outputColorSpace)
 				)
 			}
 

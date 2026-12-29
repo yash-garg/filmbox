@@ -114,6 +114,7 @@ struct MainView: View {
 				image: state.currentRenderedImage,
 				pipeline: state.pipeline,
 				zoomToActualPixels: state.zoomToActualPixels,
+				colorSpace: state.session.currentEdit.colorSpace,
 				panOffset: panOffset
 			)
 			.padding(ToolboxTheme.s4)

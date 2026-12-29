@@ -350,6 +350,20 @@ public struct SpotHeal: Equatable, Codable, Sendable, Identifiable {
 	}
 }
 
+public enum OutputColorSpace: String, Codable, CaseIterable, Sendable, Identifiable {
+	case displayP3
+	case sRGB
+
+	public var id: String { rawValue }
+
+	public var displayName: String {
+		switch self {
+		case .displayP3: "Display P3"
+		case .sRGB: "sRGB"
+		}
+	}
+}
+
 public struct PhotoEdit: Equatable, Codable, Sendable {
 	public var look: LookID
 	public var lookStrength: Double
@@ -357,6 +371,8 @@ public struct PhotoEdit: Equatable, Codable, Sendable {
 	public var light: LightSettings
 	public var crop: CropSettings
 	public var spots: [SpotHeal]
+	public var rawFlat: Bool
+	public var colorSpace: OutputColorSpace
 	public var kept: Bool
 
 	public static let `default` = PhotoEdit()
@@ -368,6 +384,8 @@ public struct PhotoEdit: Equatable, Codable, Sendable {
 		light: LightSettings = .identity,
 		crop: CropSettings = .identity,
 		spots: [SpotHeal] = [],
+		rawFlat: Bool = false,
+		colorSpace: OutputColorSpace = .displayP3,
 		kept: Bool = false
 	) {
 		self.look = look
@@ -376,6 +394,8 @@ public struct PhotoEdit: Equatable, Codable, Sendable {
 		self.light = light
 		self.crop = crop
 		self.spots = spots
+		self.rawFlat = rawFlat
+		self.colorSpace = colorSpace
 		self.kept = kept
 	}
 
@@ -387,6 +407,8 @@ public struct PhotoEdit: Equatable, Codable, Sendable {
 		light = try container.decodeIfPresent(LightSettings.self, forKey: .light) ?? .identity
 		crop = try container.decodeIfPresent(CropSettings.self, forKey: .crop) ?? .identity
 		spots = try container.decodeIfPresent([SpotHeal].self, forKey: .spots) ?? []
+		rawFlat = try container.decodeIfPresent(Bool.self, forKey: .rawFlat) ?? false
+		colorSpace = try container.decodeIfPresent(OutputColorSpace.self, forKey: .colorSpace) ?? .displayP3
 		kept = try container.decodeIfPresent(Bool.self, forKey: .kept) ?? false
 	}
 
@@ -396,5 +418,6 @@ public struct PhotoEdit: Equatable, Codable, Sendable {
 			|| !light.isIdentity
 			|| !crop.isIdentity
 			|| !spots.isEmpty
+			|| rawFlat
 	}
 }

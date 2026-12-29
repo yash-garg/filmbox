@@ -7,6 +7,7 @@ public actor ThumbnailCache {
 	private struct WorkingKey: Hashable {
 		let itemID: String
 		let maxLongEdge: Int
+		let rawFlat: Bool
 		let rawExposureBucket: Int
 		let rawWarmthBucket: Int
 		let rawTintBucket: Int
@@ -16,7 +17,7 @@ public actor ThumbnailCache {
 	private var filmstripOrder: [String] = []
 	private let maxFilmstripEntries = 400
 
-	private var workingCache: [WorkingKey: CIImage] = [:]
+	private var workingCache: [WorkingKey: (image: CIImage, decodedAsRAW: Bool)] = [:]
 	private var workingOrder: [WorkingKey] = []
 	private let maxWorkingEntries = 6
 
@@ -44,10 +45,11 @@ public actor ThumbnailCache {
 		return image
 	}
 
-	public func workingImage(for item: PhotoItem, edit: PhotoEdit, maxLongEdge: Int = 2048) async -> CIImage? {
+	public func workingImageWithStatus(for item: PhotoItem, edit: PhotoEdit, maxLongEdge: Int = 2048) async -> (image: CIImage, decodedAsRAW: Bool)? {
 		let key = WorkingKey(
 			itemID: item.id,
 			maxLongEdge: maxLongEdge,
+			rawFlat: item.isRAW ? edit.rawFlat : false,
 			rawExposureBucket: item.isRAW ? Int((edit.light.exposure * 100).rounded()) : 0,
 			rawWarmthBucket: item.isRAW ? Int((edit.light.warmth * 10).rounded()) : 0,
 			rawTintBucket: item.isRAW ? Int((edit.light.tint * 10).rounded()) : 0
@@ -57,7 +59,7 @@ public actor ThumbnailCache {
 			return cached
 		}
 
-		let loaded = pipeline.loadBaseImage(for: item, edit: edit, maxLongEdge: maxLongEdge)
+		let loaded = pipeline.loadBaseImageWithStatus(for: item, edit: edit, maxLongEdge: maxLongEdge)
 		if let loaded {
 			workingCache[key] = loaded
 			workingOrder.removeAll { $0 == key }
@@ -68,6 +70,10 @@ public actor ThumbnailCache {
 			}
 		}
 		return loaded
+	}
+
+	public func workingImage(for item: PhotoItem, edit: PhotoEdit, maxLongEdge: Int = 2048) async -> CIImage? {
+		await workingImageWithStatus(for: item, edit: edit, maxLongEdge: maxLongEdge)?.image
 	}
 
 	public func clear() {
