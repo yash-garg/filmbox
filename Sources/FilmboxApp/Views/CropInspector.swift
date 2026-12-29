@@ -7,7 +7,7 @@ struct CropInspector: View {
     private let ratioColumns = [
         GridItem(.flexible(), spacing: ToolboxTheme.s1),
         GridItem(.flexible(), spacing: ToolboxTheme.s1),
-        GridItem(.flexible(), spacing: ToolboxTheme.s1)
+        GridItem(.flexible(), spacing: ToolboxTheme.s1),
     ]
 
     var body: some View {
@@ -51,7 +51,7 @@ struct CropInspector: View {
                             state.updateCurrentEdit(recordUndo: false) { $0.crop.straightenDegrees = deg }
                         }
                     ),
-                    range: -45...45,
+                    range: -45 ... 45,
                     defaultValue: 0,
                     formatValue: { String(format: "%+.1f°", $0) },
                     onDragStart: { state.beginInteractiveEdit() },

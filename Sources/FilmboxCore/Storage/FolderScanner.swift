@@ -121,7 +121,8 @@ public enum FolderScanner {
 
         let resolvedSelection: String?
         if let targetStem = initialSelectionStem?.lowercased(),
-           let match = items.first(where: { $0.stem.lowercased() == targetStem }) {
+           let match = items.first(where: { $0.stem.lowercased() == targetStem })
+        {
             resolvedSelection = match.id
         } else {
             resolvedSelection = items.first?.id
@@ -136,20 +137,22 @@ public enum FolderScanner {
 
     private static func readImageMetadata(from url: URL) -> (width: Int, height: Int, captureDate: Date?) {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else {
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        else {
             return (0, 0, nil)
         }
 
         var width = (props[kCGImagePropertyPixelWidth] as? Int) ?? 0
         var height = (props[kCGImagePropertyPixelHeight] as? Int) ?? 0
         let orientation = (props[kCGImagePropertyOrientation] as? Int) ?? 1
-        if (5...8).contains(orientation) {
+        if (5 ... 8).contains(orientation) {
             swap(&width, &height)
         }
 
         var captureDate: Date?
         if let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any],
-           let dateStr = exif[kCGImagePropertyExifDateTimeOriginal] as? String {
+           let dateStr = exif[kCGImagePropertyExifDateTimeOriginal] as? String
+        {
             captureDate = parseExifDate(dateStr)
         }
 
@@ -157,9 +160,22 @@ public enum FolderScanner {
     }
 
     private static func parseExifDate(_ string: String) -> Date? {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
-        return formatter.date(from: string)
+        // Fast allocation-free parse for "YYYY:MM:DD HH:MM:SS"
+        let parts = string.split { $0 == ":" || $0 == " " }
+        guard parts.count >= 6,
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),
+              let hour = Int(parts[3]), let minute = Int(parts[4]), let second = Int(parts[5])
+        else {
+            return nil
+        }
+        var comps = DateComponents()
+        comps.calendar = Calendar(identifier: .gregorian)
+        comps.year = year
+        comps.month = month
+        comps.day = day
+        comps.hour = hour
+        comps.minute = minute
+        comps.second = second
+        return comps.date
     }
 }

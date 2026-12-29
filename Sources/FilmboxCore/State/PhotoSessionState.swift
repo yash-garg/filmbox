@@ -95,7 +95,8 @@ public struct PhotoSessionState: Sendable {
     public mutating func undo() -> Bool {
         guard let id = selectedID,
               var stack = undoStacks[id],
-              let previous = stack.popLast() else {
+              let previous = stack.popLast()
+        else {
             return false
         }
         let current = edit(for: id)
@@ -109,7 +110,8 @@ public struct PhotoSessionState: Sendable {
     public mutating func redo() -> Bool {
         guard let id = selectedID,
               var stack = redoStacks[id],
-              let next = stack.popLast() else {
+              let next = stack.popLast()
+        else {
             return false
         }
         let current = edit(for: id)

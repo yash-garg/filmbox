@@ -1,8 +1,23 @@
 import AppKit
 import SwiftUI
 
+@MainActor
+final class FilmboxAppDelegate: NSObject, NSApplicationDelegate {
+    var onOpenURLs: (([URL]) -> Void)?
+    var onWillTerminate: (() -> Void)?
+
+    func application(_: NSApplication, open urls: [URL]) {
+        onOpenURLs?(urls)
+    }
+
+    func applicationWillTerminate(_: Notification) {
+        onWillTerminate?()
+    }
+}
+
 @main
 struct FilmboxApp: App {
+    @NSApplicationDelegateAdaptor(FilmboxAppDelegate.self) private var appDelegate
     @State private var appState = AppState()
 
     init() {
@@ -14,6 +29,14 @@ struct FilmboxApp: App {
         WindowGroup {
             MainView(state: appState)
                 .frame(minWidth: 980, minHeight: 640)
+                .onAppear {
+                    appDelegate.onOpenURLs = { [appState] urls in
+                        appState.handleDroppedURLs(urls)
+                    }
+                    appDelegate.onWillTerminate = { [appState] in
+                        appState.flushPendingSidecarSave()
+                    }
+                }
         }
         .windowToolbarStyle(.unified(showsTitle: true))
         .defaultSize(width: 1360, height: 860)
@@ -28,7 +51,7 @@ struct FilmboxApp: App {
                     appState.openExportSheet()
                 }
                 .keyboardShortcut("e", modifiers: .command)
-                .disabled(appState.session.selectedItem == nil)
+                .disabled(appState.session.selectedItem == nil || appState.showExportSheet)
             }
 
             CommandGroup(replacing: .undoRedo) {
@@ -36,13 +59,13 @@ struct FilmboxApp: App {
                     appState.undo()
                 }
                 .keyboardShortcut("z", modifiers: .command)
-                .disabled(!appState.session.canUndo)
+                .disabled(!appState.session.canUndo || appState.showExportSheet)
 
                 Button("Redo") {
                     appState.redo()
                 }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
-                .disabled(!appState.session.canRedo)
+                .disabled(!appState.session.canRedo || appState.showExportSheet)
             }
 
             CommandGroup(after: .pasteboard) {
@@ -51,13 +74,13 @@ struct FilmboxApp: App {
                     appState.copyLook()
                 }
                 .keyboardShortcut("c", modifiers: [.command, .option])
-                .disabled(appState.session.selectedItem == nil)
+                .disabled(appState.session.selectedItem == nil || appState.showExportSheet)
 
                 Button("Paste Look") {
                     appState.pasteLook()
                 }
                 .keyboardShortcut("v", modifiers: [.command, .option])
-                .disabled(appState.session.copiedLook == nil || appState.session.selectedItem == nil)
+                .disabled(appState.session.copiedLook == nil || appState.session.selectedItem == nil || appState.showExportSheet)
             }
 
             CommandMenu("Photo") {
@@ -65,13 +88,13 @@ struct FilmboxApp: App {
                     appState.selectPrevious()
                 }
                 .keyboardShortcut(.leftArrow, modifiers: [])
-                .disabled(appState.session.visibleItems.isEmpty)
+                .disabled(appState.session.visibleItems.isEmpty || appState.showExportSheet)
 
                 Button("Next Photo") {
                     appState.selectNext()
                 }
                 .keyboardShortcut(.rightArrow, modifiers: [])
-                .disabled(appState.session.visibleItems.isEmpty)
+                .disabled(appState.session.visibleItems.isEmpty || appState.showExportSheet)
 
                 Divider()
 
@@ -79,14 +102,13 @@ struct FilmboxApp: App {
                     appState.toggleKeep()
                 }
                 .keyboardShortcut("k", modifiers: [])
-                .disabled(appState.session.selectedItem == nil)
+                .disabled(appState.session.selectedItem == nil || appState.showExportSheet)
 
                 Button(appState.showOriginal ? "Show Edited" : "Show Original") {
-                    appState.showOriginal.toggle()
-                    appState.rerenderCurrentFromBase()
+                    appState.toggleShowOriginal()
                 }
                 .keyboardShortcut(.space, modifiers: [])
-                .disabled(appState.session.selectedItem == nil)
+                .disabled(appState.session.selectedItem == nil || appState.showExportSheet)
 
                 Divider()
 
@@ -94,7 +116,7 @@ struct FilmboxApp: App {
                     appState.zoomToActualPixels.toggle()
                 }
                 .keyboardShortcut("0", modifiers: .command)
-                .disabled(appState.session.selectedItem == nil)
+                .disabled(appState.session.selectedItem == nil || appState.showExportSheet || appState.activeTab == .crop)
             }
         }
     }

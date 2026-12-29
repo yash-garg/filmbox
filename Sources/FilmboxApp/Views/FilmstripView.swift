@@ -108,7 +108,7 @@ private struct FilmstripCell: View {
         }
         .buttonStyle(.plain)
         .help(item.stem)
-        .task(id: item.id) {
+        .task(id: item.sourceURL) {
             thumbnail = await cache.filmstripThumbnail(for: item, maxPixelSize: 180)
         }
     }

@@ -22,11 +22,11 @@ public enum FujifilmLUTs {
         floats.reserveCapacity(n * n * n * 4)
         let inv = 1.0 / Double(n - 1)
 
-        for bIdx in 0..<n {
+        for bIdx in 0 ..< n {
             let bIn = Double(bIdx) * inv
-            for gIdx in 0..<n {
+            for gIdx in 0 ..< n {
                 let gIn = Double(gIdx) * inv
-                for rIdx in 0..<n {
+                for rIdx in 0 ..< n {
                     let rIn = Double(rIdx) * inv
                     let (rOut, gOut, bOut) = transform(r: rIn, g: gIn, b: bIn, look: look)
                     floats.append(Float(clamp01(rOut)))
@@ -57,7 +57,7 @@ public enum FujifilmLUTs {
                 var ns = s * 0.80
                 var nv = v
                 // Shift blues slightly cyan and pull saturation back
-                if h >= 190 && h <= 250 {
+                if h >= 190, h <= 250 {
                     nh -= 8 * bell(h, center: 215, width: 35)
                     ns *= 0.86
                 }
@@ -67,7 +67,7 @@ public enum FujifilmLUTs {
                     nv *= 0.98
                 }
                 // Greens slightly desaturated & olive-leaning
-                if h >= 75 && h <= 165 {
+                if h >= 75, h <= 165 {
                     nh -= 6 * bell(h, center: 120, width: 40)
                     ns *= 0.82
                 }
@@ -84,13 +84,13 @@ public enum FujifilmLUTs {
                 var ns = s * 0.96
                 var nv = v
                 // Greens shift toward cyan/teal
-                if h >= 75 && h <= 170 {
+                if h >= 75, h <= 170 {
                     nh += 16 * bell(h, center: 125, width: 40)
                     ns *= 0.90
                     nv *= 0.96
                 }
                 // Skin/oranges stay warm & punchy
-                if h >= 15 && h <= 55 {
+                if h >= 15, h <= 55 {
                     nh -= 5 * bell(h, center: 35, width: 20)
                     ns *= 1.06
                 }
@@ -100,7 +100,7 @@ public enum FujifilmLUTs {
                     nv *= 0.96
                 }
                 // Skies lean teal
-                if h >= 185 && h <= 245 {
+                if h >= 185, h <= 245 {
                     nh -= 10 * bell(h, center: 215, width: 30)
                     ns *= 0.94
                 }
@@ -113,7 +113,7 @@ public enum FujifilmLUTs {
             var (cr, cg, cb) = sCurve(r, g, b, contrast: 0.14, lift: 0.004, shoulder: 0.992)
             (cr, cg, cb) = adjustHSV(cr, cg, cb) { h, s, v in
                 var ns = s * 1.06
-                if h >= 195 && h <= 245 {
+                if h >= 195, h <= 245 {
                     ns *= 1.06
                 }
                 return (h, ns, v)
@@ -128,12 +128,12 @@ public enum FujifilmLUTs {
                 var ns = s * 1.28
                 var nv = v
                 // Lush emerald greens
-                if h >= 80 && h <= 160 {
+                if h >= 80, h <= 160 {
                     nh += 5 * bell(h, center: 120, width: 35)
                     ns *= 1.12
                 }
                 // Deep vivid blues & magenta sunset tones
-                if h >= 200 && h <= 330 {
+                if h >= 200, h <= 330 {
                     ns *= 1.10
                     nv *= 0.98
                 }
@@ -149,13 +149,13 @@ public enum FujifilmLUTs {
                 var ns = s * 1.04
                 var nv = v
                 // Smooth warm skin tones
-                if h >= 10 && h <= 45 {
+                if h >= 10, h <= 45 {
                     nh += 3 * bell(h, center: 28, width: 18)
                     ns *= 0.94
                     nv = min(1.0, nv * 1.02)
                 }
                 // Airy pastel blues
-                if h >= 190 && h <= 240 {
+                if h >= 190, h <= 240 {
                     ns *= 1.06
                     nv = min(1.0, nv * 1.015)
                 }
@@ -180,12 +180,12 @@ public enum FujifilmLUTs {
                 var nh = h
                 var ns = s * 0.95
                 // Warm golden shift in yellows/oranges
-                if h >= 20 && h <= 75 {
+                if h >= 20, h <= 75 {
                     nh -= 6 * bell(h, center: 45, width: 28)
                     ns *= 1.12
                 }
                 // Soften and slightly warm blues
-                if h >= 195 && h <= 250 {
+                if h >= 195, h <= 250 {
                     nh -= 10 * bell(h, center: 220, width: 30)
                     ns *= 0.84
                 }
@@ -287,11 +287,11 @@ public enum FujifilmLUTs {
 
         let (r1, g1, b1): (Double, Double, Double)
         switch hue {
-        case 0..<60: (r1, g1, b1) = (c, x, 0)
-        case 60..<120: (r1, g1, b1) = (x, c, 0)
-        case 120..<180: (r1, g1, b1) = (0, c, x)
-        case 180..<240: (r1, g1, b1) = (0, x, c)
-        case 240..<300: (r1, g1, b1) = (x, 0, c)
+        case 0 ..< 60: (r1, g1, b1) = (c, x, 0)
+        case 60 ..< 120: (r1, g1, b1) = (x, c, 0)
+        case 120 ..< 180: (r1, g1, b1) = (0, c, x)
+        case 180 ..< 240: (r1, g1, b1) = (0, x, c)
+        case 240 ..< 300: (r1, g1, b1) = (x, 0, c)
         default: (r1, g1, b1) = (c, 0, x)
         }
         return (r1 + m, g1 + m, b1 + m)

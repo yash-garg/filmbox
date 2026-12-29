@@ -31,7 +31,7 @@ public enum CubeParser {
                 guard parts.count >= 2, let n = Int(parts[1]) else {
                     throw CubeParserError.malformedLine(idx + 1)
                 }
-                guard (2...65).contains(n) else {
+                guard (2 ... 64).contains(n) else {
                     throw CubeParserError.unsupportedSize(n)
                 }
                 size = n
@@ -42,7 +42,8 @@ public enum CubeParser {
                 let parts = line.split(whereSeparator: \.isWhitespace)
                 guard parts.count >= 4,
                       let r = Float(parts[1]), let g = Float(parts[2]), let b = Float(parts[3]),
-                      r.isFinite, g.isFinite, b.isFinite else {
+                      r.isFinite, g.isFinite, b.isFinite
+                else {
                     throw CubeParserError.malformedLine(idx + 1)
                 }
                 domainMin = (r, g, b)
@@ -52,7 +53,8 @@ public enum CubeParser {
                 let parts = line.split(whereSeparator: \.isWhitespace)
                 guard parts.count >= 4,
                       let r = Float(parts[1]), let g = Float(parts[2]), let b = Float(parts[3]),
-                      r.isFinite, g.isFinite, b.isFinite else {
+                      r.isFinite, g.isFinite, b.isFinite
+                else {
                     throw CubeParserError.malformedLine(idx + 1)
                 }
                 domainMax = (r, g, b)
@@ -65,7 +67,8 @@ public enum CubeParser {
             let parts = line.split(whereSeparator: \.isWhitespace)
             guard parts.count >= 3,
                   let r = Float(parts[0]), let g = Float(parts[1]), let b = Float(parts[2]),
-                  r.isFinite, g.isFinite, b.isFinite else {
+                  r.isFinite, g.isFinite, b.isFinite
+            else {
                 throw CubeParserError.malformedLine(idx + 1)
             }
 

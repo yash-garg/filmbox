@@ -1,9 +1,10 @@
 import CoreGraphics
+import CoreImage
+@testable import FilmboxCore
 import Foundation
 import ImageIO
 import Testing
 import UniformTypeIdentifiers
-@testable import FilmboxCore
 
 private func writeSyntheticJPEG(to url: URL, width: Int = 120, height: Int = 80, includeGPS: Bool = true) throws {
     let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
@@ -22,12 +23,12 @@ private func writeSyntheticJPEG(to url: URL, width: Int = 120, height: Int = 80,
     let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil)!
     var props: [CFString: Any] = [
         kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: "2026:12:25 14:30:00"],
-        kCGImagePropertyOrientation: 6
+        kCGImagePropertyOrientation: 6,
     ]
     if includeGPS {
         props[kCGImagePropertyGPSDictionary] = [
             kCGImagePropertyGPSLatitude: 35.6762,
-            kCGImagePropertyGPSLongitude: 139.6503
+            kCGImagePropertyGPSLongitude: 139.6503,
         ]
     }
     CGImageDestinationAddImage(dest, cgImage, props as CFDictionary)
@@ -65,14 +66,43 @@ private func writeSyntheticJPEG(to url: URL, width: Int = 120, height: Int = 80,
     #expect(firstOut.lastPathComponent == "TRIP01.jpg")
     #expect(secondOut.lastPathComponent == "TRIP01-2.jpg")
 
-    let source = CGImageSourceCreateWithURL(firstOut as CFURL, nil)!
-    let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as! [CFString: Any]
+    let source = try #require(CGImageSourceCreateWithURL(firstOut as CFURL, nil))
+    let props = try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
     let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any]
     let dateOriginal = exif?[kCGImagePropertyExifDateTimeOriginal] as? String
     #expect(dateOriginal == "2026:12:25 14:30:00")
     #expect(props[kCGImagePropertyGPSDictionary] == nil)
     #expect((props[kCGImagePropertyOrientation] as? Int ?? 1) == 1)
 
-    let estimate = pipeline.estimateExportBytes(for: item, edit: edit, settings: settings)
-    #expect((estimate ?? 0) > 500)
+    let estimates = pipeline.estimateExportBytesByFormat(for: item, edit: edit, settings: settings)
+    #expect((estimates[.jpeg] ?? 0) > 100)
+    #expect((estimates[.heif] ?? 0) > 100)
+    #expect((estimates[.png] ?? 0) > 100)
+}
+
+@Test func positiveWarmthMakesJPEGWarmerNotCooler() throws {
+    let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+    let ctx = try #require(CGContext(
+        data: nil, width: 16, height: 16, bitsPerComponent: 8, bytesPerRow: 0,
+        space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    ))
+    ctx.setFillColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1.0)
+    ctx.fill(CGRect(x: 0, y: 0, width: 16, height: 16))
+    let base = try CIImage(cgImage: #require(ctx.makeImage()))
+
+    var edit = PhotoEdit.default
+    edit.light.warmth = 60
+
+    let pipeline = ImagePipeline()
+    let rendered = pipeline.render(baseImage: base, isRAW: false, edit: edit, applyCrop: false)
+    var pixel = [UInt8](repeating: 0, count: 4)
+    pipeline.context.render(
+        rendered,
+        toBitmap: &pixel,
+        rowBytes: 4,
+        bounds: CGRect(x: 8, y: 8, width: 1, height: 1),
+        format: .RGBA8,
+        colorSpace: colorSpace
+    )
+    #expect(pixel[0] > pixel[2])
 }

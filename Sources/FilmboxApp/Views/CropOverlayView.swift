@@ -37,7 +37,7 @@ struct CropOverlayView: View {
                 // Rule-of-thirds grid while dragging
                 if isDragging {
                     Path { path in
-                        for i in 1...2 {
+                        for i in 1 ... 2 {
                             let fx = cropFrame.minX + cropFrame.width * CGFloat(i) / 3.0
                             let fy = cropFrame.minY + cropFrame.height * CGFloat(i) / 3.0
                             path.move(to: CGPoint(x: fx, y: cropFrame.minY))
@@ -134,16 +134,47 @@ struct CropOverlayView: View {
                     next.height = min(max(start.height + dy, minSize), 1.0 - start.y)
                 }
 
-                // Enforce aspect ratio lock when active
+                // Enforce aspect ratio lock anchored to the opposite corner
                 if handle != .move, let targetAspect = targetNormalizedAspect() {
-                    let adjustedH = next.width / targetAspect
-                    if adjustedH <= 1.0 - next.y && adjustedH >= minSize {
-                        next.height = adjustedH
-                    } else {
-                        let clampedH = min(max(adjustedH, minSize), 1.0 - next.y)
-                        next.height = clampedH
-                        next.width = min(clampedH * targetAspect, 1.0 - next.x)
+                    let anchorX: Double
+                    let anchorY: Double
+                    let maxAvailW: Double
+                    let maxAvailH: Double
+                    switch handle {
+                    case .topLeft:
+                        anchorX = start.x + start.width
+                        anchorY = start.y + start.height
+                        maxAvailW = anchorX
+                        maxAvailH = anchorY
+                    case .topRight:
+                        anchorX = start.x
+                        anchorY = start.y + start.height
+                        maxAvailW = 1.0 - anchorX
+                        maxAvailH = anchorY
+                    case .bottomLeft:
+                        anchorX = start.x + start.width
+                        anchorY = start.y
+                        maxAvailW = anchorX
+                        maxAvailH = 1.0 - anchorY
+                    case .bottomRight:
+                        anchorX = start.x
+                        anchorY = start.y
+                        maxAvailW = 1.0 - anchorX
+                        maxAvailH = 1.0 - anchorY
+                    case .move:
+                        anchorX = 0; anchorY = 0; maxAvailW = 1; maxAvailH = 1
                     }
+
+                    let candidateW = abs(dx) >= abs(dy) ? next.width : next.height * targetAspect
+                    let maxW = min(maxAvailW, maxAvailH * targetAspect)
+                    let minW = max(minSize, minSize * targetAspect)
+                    let finalW = min(max(candidateW, minW), maxW)
+                    let finalH = finalW / targetAspect
+
+                    next.width = finalW
+                    next.height = finalH
+                    next.x = (handle == .topLeft || handle == .bottomLeft) ? (anchorX - finalW) : anchorX
+                    next.y = (handle == .topLeft || handle == .topRight) ? (anchorY - finalH) : anchorY
                 }
 
                 crop.rect = next.clamped(minSize: minSize)

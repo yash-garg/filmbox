@@ -22,16 +22,16 @@ public final class ImagePipeline: @unchecked Sendable {
 
     public init() {
         let mtlDevice = MTLCreateSystemDefaultDevice()
-        self.device = mtlDevice
+        device = mtlDevice
         let options: [CIContextOption: Any] = [
             .workingColorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!,
             .workingFormat: CIFormat.RGBAh,
-            .cacheIntermediates: true
+            .cacheIntermediates: true,
         ]
         if let mtlDevice {
-            self.context = CIContext(mtlDevice: mtlDevice, options: options)
+            context = CIContext(mtlDevice: mtlDevice, options: options)
         } else {
-            self.context = CIContext(options: options)
+            context = CIContext(options: options)
         }
     }
 
@@ -69,7 +69,7 @@ public final class ImagePipeline: @unchecked Sendable {
         }
         if let maxLongEdge {
             let longEdge = max(image.extent.width, image.extent.height)
-            if longEdge > CGFloat(maxLongEdge) && longEdge > 0 {
+            if longEdge > CGFloat(maxLongEdge), longEdge > 0 {
                 let scale = CGFloat(maxLongEdge) / longEdge
                 let lanczos = CIFilter.lanczosScaleTransform()
                 lanczos.inputImage = image
@@ -104,10 +104,11 @@ public final class ImagePipeline: @unchecked Sendable {
             if abs(edit.light.warmth) > 0.01 || abs(edit.light.tint) > 0.01 {
                 let f = CIFilter.temperatureAndTint()
                 f.inputImage = image
-                f.neutral = CIVector(x: 6500, y: 0)
-                let targetTemp = max(2000, min(15000, 6500.0 + edit.light.warmth * 28.0))
-                let targetTint = max(-150, min(150, edit.light.tint * 1.2))
-                f.targetNeutral = CIVector(x: targetTemp, y: targetTint)
+                // In CoreImage, higher `neutral.x` tells the filter the source was bluer, warming the output.
+                let sourceTemp = max(2000, min(15000, 6500.0 + edit.light.warmth * 28.0))
+                let sourceTint = max(-150, min(150, edit.light.tint * 1.2))
+                f.neutral = CIVector(x: sourceTemp, y: sourceTint)
+                f.targetNeutral = CIVector(x: 6500, y: 0)
                 if let out = f.outputImage { image = out }
             }
         }
@@ -189,19 +190,25 @@ public final class ImagePipeline: @unchecked Sendable {
     // MARK: - Export & Size Estimation
 
     public func estimateExportBytes(for item: PhotoItem, edit: PhotoEdit, settings: ExportSettings) -> Int? {
+        estimateExportBytesByFormat(for: item, edit: edit, settings: settings)[settings.format]
+    }
+
+    public func estimateExportBytesByFormat(
+        for item: PhotoItem,
+        edit: PhotoEdit,
+        settings: ExportSettings
+    ) -> [ExportFormat: Int] {
         let sampleEdge = 640
         guard let sampleCI = renderPreview(for: item, edit: edit, maxLongEdge: sampleEdge, applyCrop: true),
-              let cgImage = context.createCGImage(sampleCI, from: sampleCI.extent, format: .RGBA8, colorSpace: srgbColorSpace) else {
-            return nil
-        }
-        guard let encoded = encodeToMemory(cgImage: cgImage, format: settings.format, quality: settings.quality) else {
-            return nil
+              let cgImage = context.createCGImage(sampleCI, from: sampleCI.extent, format: .RGBA8, colorSpace: srgbColorSpace)
+        else {
+            return [:]
         }
 
         let cropped = item.croppedDimensions(for: edit.crop)
         let targetW: Double
         let targetH: Double
-        if cropped.width > 0 && cropped.height > 0 {
+        if cropped.width > 0, cropped.height > 0 {
             let longEdge = Double(max(cropped.width, cropped.height))
             if let maxEdge = settings.maxLongEdge, longEdge > Double(maxEdge) {
                 let scale = Double(maxEdge) / longEdge
@@ -219,10 +226,17 @@ public final class ImagePipeline: @unchecked Sendable {
         let samplePixels = max(1.0, Double(cgImage.width * cgImage.height))
         let targetPixels = max(1.0, targetW * targetH)
         let areaRatio = targetPixels / samplePixels
-        // Compression efficiency improves slightly at larger resolutions (~0.88 exponent for lossy)
-        let exponent = settings.format == .png ? 0.96 : 0.88
-        let estimated = Double(encoded.count) * pow(areaRatio, exponent)
-        return max(encoded.count, Int(estimated.rounded()))
+
+        var estimates: [ExportFormat: Int] = [:]
+        for format in ExportFormat.allCases {
+            guard let encoded = encodeToMemory(cgImage: cgImage, format: format, quality: settings.quality) else {
+                continue
+            }
+            let exponent = format == .png ? 0.96 : 0.88
+            let estimated = Double(encoded.count) * pow(areaRatio, exponent)
+            estimates[format] = max(encoded.count, Int(estimated.rounded()))
+        }
+        return estimates
     }
 
     public func export(
@@ -307,9 +321,9 @@ public final class ImagePipeline: @unchecked Sendable {
 
     private func resolveCube(for look: LookID) -> ColorCube? {
         switch look {
-        case .builtIn(let builtIn):
+        case let .builtIn(builtIn):
             return FujifilmLUTs.cube(for: builtIn)
-        case .custom(_, let fileName):
+        case let .custom(_, fileName):
             lock.lock()
             if let cached = customCubeCache[fileName] {
                 lock.unlock()
@@ -426,7 +440,8 @@ public final class ImagePipeline: @unchecked Sendable {
     private func sanitizedMetadata(from sourceURL: URL, removeLocation: Bool) -> [CFString: Any] {
         var result: [CFString: Any] = [kCGImagePropertyOrientation: 1]
         guard let source = CGImageSourceCreateWithURL(sourceURL as CFURL, nil),
-              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else {
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        else {
             return result
         }
 

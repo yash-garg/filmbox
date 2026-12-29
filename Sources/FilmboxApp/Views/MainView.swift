@@ -13,6 +13,26 @@ struct MainView: View {
                 editorWorkspace
             }
         }
+        .overlay(alignment: .top) {
+            if let errorBanner = state.errorBanner {
+                HStack(spacing: ToolboxTheme.s2) {
+                    Text(errorBanner)
+                        .font(ToolboxTheme.small)
+                        .foregroundStyle(ToolboxTheme.text)
+                    Button("Dismiss") { state.errorBanner = nil }
+                        .buttonStyle(.plain)
+                        .font(ToolboxTheme.small.weight(.semibold))
+                        .foregroundStyle(ToolboxTheme.accent)
+                }
+                .padding(.horizontal, ToolboxTheme.s4)
+                .padding(.vertical, ToolboxTheme.s2)
+                .background(
+                    RoundedRectangle(cornerRadius: ToolboxTheme.rM, style: .continuous)
+                        .fill(ToolboxTheme.raised)
+                )
+                .padding(.top, ToolboxTheme.s3)
+            }
+        }
         .background(ToolboxTheme.bg)
         .preferredColorScheme(.dark)
         .navigationTitle(windowTitle)
@@ -25,23 +45,6 @@ struct MainView: View {
         }
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             handleDrop(providers: providers)
-        }
-        .onKeyPress(.leftArrow) {
-            state.selectPrevious()
-            return .handled
-        }
-        .onKeyPress(.rightArrow) {
-            state.selectNext()
-            return .handled
-        }
-        .onKeyPress(characters: CharacterSet(charactersIn: "kK")) { _ in
-            state.toggleKeep()
-            return .handled
-        }
-        .onKeyPress(.space) {
-            state.showOriginal.toggle()
-            state.rerenderCurrentFromBase()
-            return .handled
         }
     }
 
@@ -75,26 +78,6 @@ struct MainView: View {
                 .frame(width: 320)
                 .frame(maxHeight: .infinity)
                 .background(ToolboxTheme.bg)
-        }
-        .overlay(alignment: .top) {
-            if let errorBanner = state.errorBanner {
-                HStack(spacing: ToolboxTheme.s2) {
-                    Text(errorBanner)
-                        .font(ToolboxTheme.small)
-                        .foregroundStyle(ToolboxTheme.text)
-                    Button("Dismiss") { state.errorBanner = nil }
-                        .buttonStyle(.plain)
-                        .font(ToolboxTheme.small.weight(.semibold))
-                        .foregroundStyle(ToolboxTheme.accent)
-                }
-                .padding(.horizontal, ToolboxTheme.s4)
-                .padding(.vertical, ToolboxTheme.s2)
-                .background(
-                    RoundedRectangle(cornerRadius: ToolboxTheme.rM, style: .continuous)
-                        .fill(ToolboxTheme.raised)
-                )
-                .padding(.top, ToolboxTheme.s3)
-            }
         }
     }
 
@@ -158,6 +141,9 @@ struct MainView: View {
                     get: { state.activeTab },
                     set: { next in
                         state.activeTab = next
+                        if next == .crop {
+                            state.zoomToActualPixels = false
+                        }
                         state.rerenderCurrentFromBase()
                     }
                 ),
@@ -199,8 +185,7 @@ struct MainView: View {
         if state.folderURL != nil && !state.session.items.isEmpty {
             ToolbarItemGroup(placement: .principal) {
                 Button {
-                    state.showOriginal.toggle()
-                    state.rerenderCurrentFromBase()
+                    state.toggleShowOriginal()
                 } label: {
                     Label("Original", systemImage: state.showOriginal ? "eye.slash.fill" : "eye")
                 }

@@ -12,7 +12,7 @@ struct LightInspector: View {
                 ToolboxSlider(
                     title: "Exposure",
                     value: lightBinding(\.exposure, reloadRAW: true),
-                    range: -3.0...3.0,
+                    range: -3.0 ... 3.0,
                     defaultValue: 0,
                     formatValue: { String(format: "%+.2f EV", $0) },
                     onDragStart: { state.beginInteractiveEdit() },
@@ -22,7 +22,7 @@ struct LightInspector: View {
                 ToolboxSlider(
                     title: "Contrast",
                     value: lightBinding(\.contrast),
-                    range: -100...100,
+                    range: -100 ... 100,
                     defaultValue: 0,
                     formatValue: { signedInt($0) },
                     onDragStart: { state.beginInteractiveEdit() },
@@ -32,7 +32,7 @@ struct LightInspector: View {
                 ToolboxSlider(
                     title: "Highlights",
                     value: lightBinding(\.highlights),
-                    range: -100...100,
+                    range: -100 ... 100,
                     defaultValue: 0,
                     formatValue: { signedInt($0) },
                     onDragStart: { state.beginInteractiveEdit() },
@@ -42,7 +42,7 @@ struct LightInspector: View {
                 ToolboxSlider(
                     title: "Shadows",
                     value: lightBinding(\.shadows),
-                    range: -100...100,
+                    range: -100 ... 100,
                     defaultValue: 0,
                     formatValue: { signedInt($0) },
                     onDragStart: { state.beginInteractiveEdit() },
@@ -56,7 +56,7 @@ struct LightInspector: View {
                 ToolboxSlider(
                     title: "Warmth",
                     value: lightBinding(\.warmth, reloadRAW: true),
-                    range: -100...100,
+                    range: -100 ... 100,
                     defaultValue: 0,
                     formatValue: { signedInt($0) },
                     onDragStart: { state.beginInteractiveEdit() },
@@ -66,7 +66,7 @@ struct LightInspector: View {
                 ToolboxSlider(
                     title: "Tint",
                     value: lightBinding(\.tint, reloadRAW: true),
-                    range: -100...100,
+                    range: -100 ... 100,
                     defaultValue: 0,
                     formatValue: { signedInt($0) },
                     onDragStart: { state.beginInteractiveEdit() },
@@ -76,7 +76,7 @@ struct LightInspector: View {
                 ToolboxSlider(
                     title: "Vibrance",
                     value: lightBinding(\.vibrance),
-                    range: -100...100,
+                    range: -100 ... 100,
                     defaultValue: 0,
                     formatValue: { signedInt($0) },
                     onDragStart: { state.beginInteractiveEdit() },

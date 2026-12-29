@@ -1,5 +1,15 @@
 import Foundation
 
+public struct SidecarLoadResult: Sendable {
+    public let edits: [String: PhotoEdit]
+    public let corruptBackupURL: URL?
+
+    public init(edits: [String: PhotoEdit], corruptBackupURL: URL? = nil) {
+        self.edits = edits
+        self.corruptBackupURL = corruptBackupURL
+    }
+}
+
 public struct SidecarStore: Sendable {
     private struct Payload: Codable {
         var version: Int = 1
@@ -13,15 +23,24 @@ public struct SidecarStore: Sendable {
     }
 
     public static func load(from folderURL: URL) -> [String: PhotoEdit] {
+        loadWithStatus(from: folderURL).edits
+    }
+
+    public static func loadWithStatus(from folderURL: URL) -> SidecarLoadResult {
         let url = sidecarURL(for: folderURL)
-        guard let data = try? Data(contentsOf: url) else {
-            return [:]
+        guard FileManager.default.fileExists(atPath: url.path), let data = try? Data(contentsOf: url) else {
+            return SidecarLoadResult(edits: [:])
         }
         let decoder = JSONDecoder()
-        guard let payload = try? decoder.decode(Payload.self, from: data) else {
-            return [:]
+        if let payload = try? decoder.decode(Payload.self, from: data) {
+            return SidecarLoadResult(edits: payload.edits)
         }
-        return payload.edits
+        // Back up corrupt sidecar so future saves never destroy it
+        let stamp = Int(Date().timeIntervalSince1970)
+        let backupURL = url.deletingLastPathComponent()
+            .appendingPathComponent("edits.corrupt-\(stamp).json")
+        try? data.write(to: backupURL, options: .atomic)
+        return SidecarLoadResult(edits: [:], corruptBackupURL: backupURL)
     }
 
     public static func save(_ edits: [String: PhotoEdit], to folderURL: URL) throws {

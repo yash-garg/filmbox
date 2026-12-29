@@ -41,6 +41,8 @@ final class AppState {
 
     // Rendered preview state
     var currentBaseImage: CIImage?
+    var currentOriginalBaseImage: CIImage?
+    var currentBaseRAWLight: (exposure: Double, warmth: Double, tint: Double)?
     var currentRenderedImage: CIImage?
     var lookThumbnails: [LookID: CGImage] = [:]
 
@@ -51,21 +53,25 @@ final class AppState {
     var exportPhase: ExportPhase = .configuring
 
     // Private tasks
+    private var openTask: Task<Void, Never>?
     private var saveTask: Task<Void, Never>?
     private var loadTask: Task<Void, Never>?
+    private var prefetchTask: Task<Void, Never>?
     private var estimateTask: Task<Void, Never>?
     private var lookThumbTask: Task<Void, Never>?
     private var exportTask: Task<Void, Never>?
     private var dragUndoSnapshot: PhotoEdit?
+    private var pendingRAWReloadAfterDrag = false
+    private var hasUnsavedSidecarChanges = false
 
     private static let recentFoldersKey = "Filmbox.recentFolders"
 
     init() {
         let pipeline = ImagePipeline()
         self.pipeline = pipeline
-        self.cache = ThumbnailCache(pipeline: pipeline)
-        self.recentFolders = Self.loadRecentFolders()
-        self.customLooks = CustomLUTStore.listCustomLooks()
+        cache = ThumbnailCache(pipeline: pipeline)
+        recentFolders = Self.loadRecentFolders()
+        customLooks = CustomLUTStore.listCustomLooks()
     }
 
     var allLooks: [LookID] {
@@ -104,27 +110,48 @@ final class AppState {
     }
 
     func openFolder(_ url: URL, selectStem: String? = nil) {
+        flushPendingSidecarSave()
+        openTask?.cancel()
+        loadTask?.cancel()
+        prefetchTask?.cancel()
         errorBanner = nil
-        do {
-            let result = try FolderScanner.scan(folderURL: url, initialSelectionStem: selectStem)
-            let savedEdits = SidecarStore.load(from: result.folderURL)
-            self.folderURL = result.folderURL
-            self.exportDestinationURL = result.folderURL.appendingPathComponent("Exports", isDirectory: true)
-            self.session = PhotoSessionState(
-                items: result.items,
-                edits: savedEdits,
-                selectedID: result.initialSelectionID
-            )
-            self.showOriginal = false
-            self.zoomToActualPixels = false
-            recordRecentFolder(result.folderURL)
 
-            Task {
-                await cache.clear()
-                loadSelectedPhoto()
+        openTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let (result, loadStatus) = try await Task.detached(priority: .userInitiated) {
+                    let scanned = try FolderScanner.scan(folderURL: url, initialSelectionStem: selectStem)
+                    let status = SidecarStore.loadWithStatus(from: scanned.folderURL)
+                    return (scanned, status)
+                }.value
+                guard !Task.isCancelled else { return }
+
+                self.folderURL = result.folderURL
+                self.exportDestinationURL = result.folderURL.appendingPathComponent("Exports", isDirectory: true)
+                self.session = PhotoSessionState(
+                    items: result.items,
+                    edits: loadStatus.edits,
+                    selectedID: result.initialSelectionID
+                )
+                self.showOriginal = false
+                self.zoomToActualPixels = false
+                self.currentBaseImage = nil
+                self.currentOriginalBaseImage = nil
+                self.currentBaseRAWLight = nil
+
+                if let backup = loadStatus.corruptBackupURL {
+                    self.errorBanner = "Previous edits file was unreadable and backed up to \(backup.lastPathComponent)."
+                } else if result.items.isEmpty {
+                    self.errorBanner = "No Sony ARW, JPEG, or HEIC photos found in \(result.folderURL.lastPathComponent)."
+                }
+
+                self.recordRecentFolder(result.folderURL)
+                await self.cache.clear()
+                self.loadSelectedPhoto()
+            } catch {
+                guard !Task.isCancelled else { return }
+                self.errorBanner = "Could not open folder: \(error.localizedDescription)"
             }
-        } catch {
-            errorBanner = "Could not open folder: \(error.localizedDescription)"
         }
     }
 
@@ -152,7 +179,8 @@ final class AppState {
     func setFilterKeptOnly(_ keptOnly: Bool) {
         session.filterKeptOnly = keptOnly
         if let selectedID = session.selectedID,
-           !session.visibleItems.contains(where: { $0.id == selectedID }) {
+           !session.visibleItems.contains(where: { $0.id == selectedID })
+        {
             session.selectedID = session.visibleItems.first?.id
             loadSelectedPhoto()
         }
@@ -162,12 +190,17 @@ final class AppState {
 
     func beginInteractiveEdit() {
         dragUndoSnapshot = session.currentEdit
+        pendingRAWReloadAfterDrag = false
     }
 
     func endInteractiveEdit() {
         guard let id = session.selectedID, let snapshot = dragUndoSnapshot else { return }
         dragUndoSnapshot = nil
         session.commitUndoSnapshot(for: id, previous: snapshot)
+        if pendingRAWReloadAfterDrag {
+            pendingRAWReloadAfterDrag = false
+            loadSelectedPhoto(refreshLookThumbnails: false, prefetch: false)
+        }
         scheduleSidecarSave()
         scheduleEstimateRefresh()
     }
@@ -186,7 +219,13 @@ final class AppState {
                 || before.light.tint != after.light.tint)
 
         if needsRAWReload {
-            loadSelectedPhoto(refreshLookThumbnails: false)
+            if dragUndoSnapshot != nil {
+                // During active drag: fast GPU delta preview on existing base, full CIRAWFilter decode on drag end
+                pendingRAWReloadAfterDrag = true
+                rerenderCurrentFromBase()
+            } else {
+                loadSelectedPhoto(refreshLookThumbnails: false, prefetch: false)
+            }
         } else {
             rerenderCurrentFromBase()
         }
@@ -241,8 +280,11 @@ final class AppState {
     }
 
     func rotateCCW() {
-        updateCurrentEdit(recordUndo: true) {
-            $0.crop.quarterTurnsCCW = ($0.crop.quarterTurnsCCW + 1) % 4
+        updateCurrentEdit(recordUndo: true) { edit in
+            edit.crop.quarterTurnsCCW = (edit.crop.quarterTurnsCCW + 1) % 4
+            if edit.crop.aspect != .free {
+                edit.crop.rect = .full
+            }
         }
     }
 
@@ -275,10 +317,32 @@ final class AppState {
 
     // MARK: - Rendering & Prefetch
 
-    func loadSelectedPhoto(refreshLookThumbnails shouldRefreshThumbs: Bool = true) {
+    func toggleShowOriginal() {
+        showOriginal.toggle()
+        if showOriginal,
+           let item = session.selectedItem,
+           item.isRAW,
+           currentOriginalBaseImage == nil
+        {
+            let cache = self.cache
+            Task { [weak self] in
+                guard let self else { return }
+                let orig = await cache.workingImage(for: item, edit: .default, maxLongEdge: 2048)
+                guard self.session.selectedID == item.id else { return }
+                self.currentOriginalBaseImage = orig
+                self.rerenderCurrentFromBase()
+            }
+        } else {
+            rerenderCurrentFromBase()
+        }
+    }
+
+    func loadSelectedPhoto(refreshLookThumbnails shouldRefreshThumbs: Bool = true, prefetch shouldPrefetch: Bool = true) {
         loadTask?.cancel()
         guard let item = session.selectedItem else {
             currentBaseImage = nil
+            currentOriginalBaseImage = nil
+            currentBaseRAWLight = nil
             currentRenderedImage = nil
             isLoadingWorkingImage = false
             return
@@ -291,13 +355,26 @@ final class AppState {
             let base = await cache.workingImage(for: item, edit: edit, maxLongEdge: 2048)
             guard !Task.isCancelled else { return }
             self.currentBaseImage = base
+            if item.isRAW {
+                self.currentBaseRAWLight = (edit.light.exposure, edit.light.warmth, edit.light.tint)
+                if edit.light.exposure == 0 && edit.light.warmth == 0 && edit.light.tint == 0 {
+                    self.currentOriginalBaseImage = base
+                } else {
+                    self.currentOriginalBaseImage = nil
+                }
+            } else {
+                self.currentBaseRAWLight = nil
+                self.currentOriginalBaseImage = base
+            }
             self.isLoadingWorkingImage = false
             self.rerenderCurrentFromBase()
             if shouldRefreshThumbs {
                 self.refreshLookThumbnails()
             }
             self.scheduleEstimateRefresh()
-            self.prefetchNeighbors(around: item.id)
+            if shouldPrefetch {
+                self.prefetchNeighbors(around: item.id)
+            }
         }
     }
 
@@ -306,24 +383,41 @@ final class AppState {
             currentRenderedImage = nil
             return
         }
+        let applyCrop = activeTab != .crop
         if showOriginal {
-            let applyCrop = activeTab != .crop
-            currentRenderedImage = pipeline.render(baseImage: base, isRAW: item.isRAW, edit: .default, applyCrop: applyCrop)
+            let origBase = currentOriginalBaseImage ?? base
+            currentRenderedImage = pipeline.render(baseImage: origBase, isRAW: false, edit: .default, applyCrop: applyCrop)
         } else {
-            let edit = session.edit(for: item.id)
-            let applyCrop = activeTab != .crop
-            currentRenderedImage = pipeline.render(baseImage: base, isRAW: item.isRAW, edit: edit, applyCrop: applyCrop)
+            var edit = session.edit(for: item.id)
+            if item.isRAW, let baked = currentBaseRAWLight {
+                // Apply any interactive delta on top of the baked CIRAWFilter base
+                let dExp = edit.light.exposure - baked.exposure
+                let dWarmth = edit.light.warmth - baked.warmth
+                let dTint = edit.light.tint - baked.tint
+                if abs(dExp) > 0.001 || abs(dWarmth) > 0.01 || abs(dTint) > 0.01 {
+                    edit.light.exposure = dExp
+                    edit.light.warmth = dWarmth
+                    edit.light.tint = dTint
+                    currentRenderedImage = pipeline.render(baseImage: base, isRAW: false, edit: edit, applyCrop: applyCrop)
+                } else {
+                    currentRenderedImage = pipeline.render(baseImage: base, isRAW: true, edit: edit, applyCrop: applyCrop)
+                }
+            } else {
+                currentRenderedImage = pipeline.render(baseImage: base, isRAW: item.isRAW, edit: edit, applyCrop: applyCrop)
+            }
         }
     }
 
     private func prefetchNeighbors(around id: String) {
+        prefetchTask?.cancel()
         let list = session.visibleItems
         guard let idx = list.firstIndex(where: { $0.id == id }) else { return }
         let neighborIndices = [idx + 1, idx - 1, idx + 2].filter { $0 >= 0 && $0 < list.count }
         let neighbors = neighborIndices.map { (list[$0], session.edit(for: list[$0].id)) }
         let cache = self.cache
-        Task.detached(priority: .utility) {
+        prefetchTask = Task.detached(priority: .utility) {
             for (item, edit) in neighbors {
+                if Task.isCancelled { return }
                 _ = await cache.workingImage(for: item, edit: edit, maxLongEdge: 2048)
             }
         }
@@ -369,16 +463,8 @@ final class AppState {
         estimateTask = Task.detached(priority: .utility) { [weak self] in
             try? await Task.sleep(for: .milliseconds(160))
             if Task.isCancelled { return }
-            var map: [ExportFormat: Int] = [:]
-            for format in ExportFormat.allCases {
-                if Task.isCancelled { return }
-                var s = settings
-                s.format = format
-                if let bytes = pipeline.estimateExportBytes(for: item, edit: edit, settings: s) {
-                    map[format] = bytes
-                }
-            }
-            let finalMap = map
+            let finalMap = pipeline.estimateExportBytesByFormat(for: item, edit: edit, settings: settings)
+            if Task.isCancelled { return }
             await MainActor.run {
                 self?.formatEstimates = finalMap
             }
@@ -439,7 +525,8 @@ final class AppState {
                     let outURL = try pipeline.export(item: item, edit: edit, settings: settings, toDirectory: destination)
                     if firstFile == nil { firstFile = outURL }
                     if let attrs = try? FileManager.default.attributesOfItem(atPath: outURL.path),
-                       let size = attrs[.size] as? Int64 {
+                       let size = attrs[.size] as? Int64
+                    {
                         totalBytes += size
                     }
                     completed += 1
@@ -472,14 +559,26 @@ final class AppState {
 
     // MARK: - Persistence
 
+    func flushPendingSidecarSave() {
+        saveTask?.cancel()
+        saveTask = nil
+        guard hasUnsavedSidecarChanges, let folder = folderURL else { return }
+        hasUnsavedSidecarChanges = false
+        try? SidecarStore.save(session.edits, to: folder)
+    }
+
     private func scheduleSidecarSave() {
         saveTask?.cancel()
         guard let folder = folderURL else { return }
+        hasUnsavedSidecarChanges = true
         let editsSnapshot = session.edits
-        saveTask = Task.detached(priority: .utility) {
+        saveTask = Task.detached(priority: .utility) { [weak self] in
             try? await Task.sleep(for: .milliseconds(300))
             if Task.isCancelled { return }
             try? SidecarStore.save(editsSnapshot, to: folder)
+            await MainActor.run {
+                self?.hasUnsavedSidecarChanges = false
+            }
         }
     }
 

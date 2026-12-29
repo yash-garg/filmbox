@@ -4,6 +4,7 @@ import SwiftUI
 
 enum ToolboxTheme {
     // MARK: - Colors (`android-toolbox/design/DESIGN.md`)
+
     static let bg = Color(hex: 0x0F0E0C)
     static let surface = Color(hex: 0x171613)
     static let raised = Color(hex: 0x24221E)
@@ -20,6 +21,7 @@ enum ToolboxTheme {
     static let bgNSColor = NSColor(red: 0x0F / 255.0, green: 0x0E / 255.0, blue: 0x0C / 255.0, alpha: 1.0)
 
     // MARK: - Spacing (4-pt scale)
+
     static let s1: CGFloat = 4
     static let s2: CGFloat = 8
     static let s3: CGFloat = 12
@@ -28,11 +30,13 @@ enum ToolboxTheme {
     static let s6: CGFloat = 32
 
     // MARK: - Radii (concentric: outer - inset = inner)
+
     static let rS: CGFloat = 6
     static let rM: CGFloat = 10
     static let rL: CGFloat = 20
 
     // MARK: - Typography (Archivo + tabular figures)
+
     private static let fontFamily = "Archivo"
 
     static let display = Font.custom(fontFamily, size: 40).weight(.heavy).monospacedDigit()
@@ -43,7 +47,8 @@ enum ToolboxTheme {
 
     static func registerFonts() {
         guard let urls = Bundle.module.urls(forResourcesWithExtension: "ttf", subdirectory: "Fonts")
-            ?? Bundle.module.urls(forResourcesWithExtension: "ttf", subdirectory: nil) else {
+            ?? Bundle.module.urls(forResourcesWithExtension: "ttf", subdirectory: nil)
+        else {
             return
         }
         for url in urls {

@@ -1,6 +1,6 @@
+@testable import FilmboxCore
 import Foundation
 import Testing
-@testable import FilmboxCore
 
 @Test func sidecarRoundTripPreservesEdits() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -27,7 +27,12 @@ import Testing
     try FileManager.default.createDirectory(at: sidecarDir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }
 
-    try Data("{ not valid json".utf8).write(to: SidecarStore.sidecarURL(for: dir))
-    let loaded = SidecarStore.load(from: dir)
-    #expect(loaded.isEmpty)
+    let corruptBytes = Data("{ not valid json".utf8)
+    try corruptBytes.write(to: SidecarStore.sidecarURL(for: dir))
+    let result = SidecarStore.loadWithStatus(from: dir)
+    #expect(result.edits.isEmpty)
+    #expect(result.corruptBackupURL != nil)
+    if let backupURL = result.corruptBackupURL {
+        #expect((try? Data(contentsOf: backupURL)) == corruptBytes)
+    }
 }

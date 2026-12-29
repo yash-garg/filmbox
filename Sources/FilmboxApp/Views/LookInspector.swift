@@ -6,7 +6,7 @@ struct LookInspector: View {
 
     private let columns = [
         GridItem(.flexible(), spacing: ToolboxTheme.s2),
-        GridItem(.flexible(), spacing: ToolboxTheme.s2)
+        GridItem(.flexible(), spacing: ToolboxTheme.s2),
     ]
 
     var body: some View {
@@ -52,7 +52,7 @@ struct LookInspector: View {
                                 }
                             }
                         ),
-                        range: 0...100,
+                        range: 0 ... 100,
                         defaultValue: 100,
                         formatValue: { "\(Int($0.rounded()))%" },
                         onDragStart: { state.beginInteractiveEdit() },

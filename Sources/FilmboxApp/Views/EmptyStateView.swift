@@ -100,6 +100,7 @@ enum DropURLCollector {
                 urls.append(url)
                 lock.unlock()
             }
+
             func snapshot() -> [URL] {
                 lock.lock()
                 defer { lock.unlock() }

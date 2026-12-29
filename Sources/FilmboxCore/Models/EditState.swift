@@ -32,17 +32,39 @@ public enum LookID: Hashable, Codable, Sendable, Identifiable {
     case builtIn(BuiltInLook)
     case custom(name: String, fileName: String)
 
+    public static func == (lhs: LookID, rhs: LookID) -> Bool {
+        switch (lhs, rhs) {
+        case let (.builtIn(a), .builtIn(b)):
+            return a == b
+        case let (.custom(_, fileA), .custom(_, fileB)):
+            return fileA == fileB
+        default:
+            return false
+        }
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        switch self {
+        case let .builtIn(look):
+            hasher.combine(0)
+            hasher.combine(look)
+        case let .custom(_, fileName):
+            hasher.combine(1)
+            hasher.combine(fileName)
+        }
+    }
+
     public var id: String {
         switch self {
-        case .builtIn(let look): return "builtin:\(look.rawValue)"
-        case .custom(_, let fileName): return "custom:\(fileName)"
+        case let .builtIn(look): return "builtin:\(look.rawValue)"
+        case let .custom(_, fileName): return "custom:\(fileName)"
         }
     }
 
     public var displayName: String {
         switch self {
-        case .builtIn(let look): return look.displayName
-        case .custom(let name, _): return name
+        case let .builtIn(look): return look.displayName
+        case let .custom(name, _): return name
         }
     }
 }

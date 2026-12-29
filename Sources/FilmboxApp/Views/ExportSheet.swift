@@ -5,16 +5,21 @@ struct ExportSheet: View {
     @Bindable var state: AppState
     @Environment(\.dismiss) private var dismiss
 
+    private var isExporting: Bool {
+        if case .exporting = state.exportPhase { return true }
+        return false
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: ToolboxTheme.s5) {
             switch state.exportPhase {
             case .configuring:
                 configuringView
-            case .exporting(let completed, let total, let currentName):
+            case let .exporting(completed, total, currentName):
                 exportingView(completed: completed, total: total, currentName: currentName)
-            case .finished(let count, let totalBytes, let destinationURL, let firstFileURL):
+            case let .finished(count, totalBytes, destinationURL, firstFileURL):
                 finishedView(count: count, totalBytes: totalBytes, destinationURL: destinationURL, firstFileURL: firstFileURL)
-            case .failed(let message):
+            case let .failed(message):
                 failedView(message: message)
             }
         }
@@ -22,6 +27,7 @@ struct ExportSheet: View {
         .frame(width: 460)
         .background(ToolboxTheme.surface)
         .preferredColorScheme(.dark)
+        .interactiveDismissDisabled(isExporting)
         .onChange(of: state.exportSettings) { _, _ in
             state.scheduleEstimateRefresh()
         }
@@ -127,7 +133,7 @@ struct ExportSheet: View {
                         .foregroundStyle(ToolboxTheme.text)
                 }
                 ToolboxSegmented(
-                    options: Array(0..<ExportSettings.sizeSteps.count),
+                    options: Array(0 ..< ExportSettings.sizeSteps.count),
                     selection: Binding(
                         get: {
                             ExportSettings.sizeSteps.firstIndex(of: state.exportSettings.maxLongEdge) ?? (ExportSettings.sizeSteps.count - 1)

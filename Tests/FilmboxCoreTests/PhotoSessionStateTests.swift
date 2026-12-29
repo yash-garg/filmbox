@@ -1,6 +1,6 @@
+@testable import FilmboxCore
 import Foundation
 import Testing
-@testable import FilmboxCore
 
 private func makeItem(_ stem: String) -> PhotoItem {
     PhotoItem(

@@ -1,6 +1,6 @@
+@testable import FilmboxCore
 import Foundation
 import Testing
-@testable import FilmboxCore
 
 @Test func scannerPairsSameStemRAWAndJPEGCaseInsensitively() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

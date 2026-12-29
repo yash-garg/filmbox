@@ -1,6 +1,6 @@
+@testable import FilmboxCore
 import Foundation
 import Testing
-@testable import FilmboxCore
 
 @Test func allBuiltInFujifilmLUTsProduceValidDistinct33Cubes() {
     #expect(FujifilmLUTs.cube(for: .original) == nil)
@@ -40,4 +40,15 @@ import Testing
     #expect(throws: CubeParserError.self) {
         _ = try CubeParser.parse("LUT_3D_SIZE 2\n0 0 0\n", fallbackTitle: "Bad")
     }
+
+    #expect(throws: CubeParserError.unsupportedSize(65)) {
+        _ = try CubeParser.parse("LUT_3D_SIZE 65\n", fallbackTitle: "TooBig")
+    }
+}
+
+@Test func customLookIDMatchesByFileNameRegardlessOfTitle() {
+    let a = LookID.custom(name: "Fuji Eternal", fileName: "eternal.cube")
+    let b = LookID.custom(name: "eternal", fileName: "eternal.cube")
+    #expect(a == b)
+    #expect(a.hashValue == b.hashValue)
 }

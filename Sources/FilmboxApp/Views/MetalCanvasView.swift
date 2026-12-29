@@ -46,17 +46,18 @@ struct MetalCanvasView: NSViewRepresentable {
 
         init(pipeline: ImagePipeline) {
             self.pipeline = pipeline
-            self.commandQueue = (pipeline.device ?? MTLCreateSystemDefaultDevice())?.makeCommandQueue()
+            commandQueue = (pipeline.device ?? MTLCreateSystemDefaultDevice())?.makeCommandQueue()
         }
 
-        func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
+        func mtkView(_ view: MTKView, drawableSizeWillChange _: CGSize) {
             view.setNeedsDisplay(view.bounds)
         }
 
         func draw(in view: MTKView) {
             guard let drawable = view.currentDrawable,
                   let commandBuffer = commandQueue?.makeCommandBuffer(),
-                  let descriptor = view.currentRenderPassDescriptor else {
+                  let descriptor = view.currentRenderPassDescriptor
+            else {
                 return
             }
 
@@ -82,15 +83,23 @@ struct MetalCanvasView: NSViewRepresentable {
                 let offsetX = (drawableSize.width - scaledW) / 2.0
                 let offsetY = (drawableSize.height - scaledH) / 2.0
 
-                let transform = CGAffineTransform(translationX: -imgExtent.origin.x, y: -imgExtent.origin.y)
+                let transform = CGAffineTransform(translationX: offsetX, y: offsetY)
                     .scaledBy(x: scale, y: scale)
-                    .translatedBy(x: offsetX / max(scale, 0.0001), y: offsetY / max(scale, 0.0001))
+                    .translatedBy(x: -imgExtent.origin.x, y: -imgExtent.origin.y)
 
-                let positioned = image.transformed(by: transform)
                 let bounds = CGRect(origin: .zero, size: drawableSize)
+                let bg = CIImage(
+                    color: CIColor(
+                        red: 0x0F / 255.0,
+                        green: 0x0E / 255.0,
+                        blue: 0x0C / 255.0,
+                        alpha: 1.0
+                    )
+                ).cropped(to: bounds)
+                let composited = image.transformed(by: transform).composited(over: bg)
 
                 pipeline.context.render(
-                    positioned,
+                    composited,
                     to: drawable.texture,
                     commandBuffer: commandBuffer,
                     bounds: bounds,
