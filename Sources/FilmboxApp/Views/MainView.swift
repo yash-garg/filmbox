@@ -10,12 +10,17 @@ struct MainView: View {
     @State private var spaceMonitor: Any?
 
     var body: some View {
-        Group {
-            if state.folderURL == nil || state.session.items.isEmpty {
-                EmptyStateView(state: state)
-            } else {
-                editorWorkspace
+        VStack(spacing: 0) {
+            topBar
+
+            Group {
+                if state.folderURL == nil || state.session.items.isEmpty {
+                    EmptyStateView(state: state)
+                } else {
+                    editorWorkspace
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .overlay(alignment: .top) {
             if let errorBanner = state.errorBanner {
@@ -34,16 +39,12 @@ struct MainView: View {
                     RoundedRectangle(cornerRadius: ToolboxTheme.rM, style: .continuous)
                         .fill(ToolboxTheme.raised)
                 )
-                .padding(.top, ToolboxTheme.s3)
+                .padding(.top, 60)
             }
         }
         .background(ToolboxTheme.bg)
         .preferredColorScheme(.dark)
-        .navigationTitle(windowTitle)
-        .navigationSubtitle(windowSubtitle)
-        .toolbar {
-            toolbarContent
-        }
+        .ignoresSafeArea(.container, edges: .top)
         .sheet(isPresented: $state.showExportSheet) {
             ExportSheet(state: state)
         }
@@ -245,48 +246,88 @@ struct MainView: View {
         }
     }
 
-    @ToolbarContentBuilder
-    private var toolbarContent: some ToolbarContent {
-        ToolbarItemGroup(placement: .navigation) {
-            Button {
+    private var topBar: some View {
+        let hasPhotos = state.folderURL != nil && !state.session.items.isEmpty
+
+        return HStack(spacing: ToolboxTheme.s3) {
+            // Space for macOS window traffic lights
+            Color.clear.frame(width: 72, height: 1)
+
+            ToolboxButton(
+                title: hasPhotos ? "" : "Open",
+                systemImage: "folder",
+                role: .secondary,
+                compact: true
+            ) {
                 state.presentOpenFolderPanel()
-            } label: {
-                Label("Open Folder", systemImage: "folder")
             }
-            .help("Open folder (⌘O)")
+            .help("Open photo or folder (⌘O)")
+
+            if hasPhotos {
+                HStack(spacing: ToolboxTheme.s2) {
+                    Text(windowTitle)
+                        .font(ToolboxTheme.body)
+                        .foregroundStyle(ToolboxTheme.text)
+                        .lineLimit(1)
+
+                    if !windowSubtitle.isEmpty {
+                        Text("·")
+                            .foregroundStyle(ToolboxTheme.faint)
+                        Text(windowSubtitle)
+                            .font(ToolboxTheme.small.monospacedDigit())
+                            .foregroundStyle(ToolboxTheme.dim)
+                            .lineLimit(1)
+                    }
+                }
+            } else {
+                Text("Filmbox")
+                    .font(ToolboxTheme.body)
+                    .foregroundStyle(ToolboxTheme.dim)
+            }
+
+            Spacer()
+
+            if hasPhotos {
+                HStack(spacing: ToolboxTheme.s2) {
+                    ToolboxButton(
+                        title: "Original",
+                        systemImage: state.showOriginal ? "eye.slash.fill" : "eye",
+                        role: .secondary,
+                        compact: true,
+                        isActive: state.showOriginal
+                    ) {
+                        state.toggleShowOriginal()
+                    }
+                    .help("Compare original (hold Space)")
+
+                    ToolboxButton(
+                        title: state.session.currentEdit.kept ? "Kept" : "Keep",
+                        systemImage: state.session.currentEdit.kept ? "checkmark.circle.fill" : "checkmark.circle",
+                        role: .secondary,
+                        compact: true,
+                        isActive: state.session.currentEdit.kept
+                    ) {
+                        state.toggleKeep()
+                    }
+                    .help("Mark photo as Kept (K)")
+
+                    ToolboxButton(
+                        title: "Export",
+                        systemImage: "square.and.arrow.up",
+                        role: .primary,
+                        compact: true
+                    ) {
+                        state.openExportSheet()
+                    }
+                    .help("Export photos (⌘E)")
+                }
+            }
         }
-
-        if state.folderURL != nil && !state.session.items.isEmpty {
-            ToolbarItemGroup(placement: .principal) {
-                Button {
-                    state.toggleShowOriginal()
-                } label: {
-                    Label("Original", systemImage: state.showOriginal ? "eye.slash.fill" : "eye")
-                }
-                .help("Compare original (Space)")
-
-                Button {
-                    state.toggleKeep()
-                } label: {
-                    Label(
-                        state.session.currentEdit.kept ? "Kept" : "Keep",
-                        systemImage: state.session.currentEdit.kept ? "checkmark.circle.fill" : "checkmark.circle"
-                    )
-                }
-                .help("Mark photo as Kept (K)")
-            }
-
-            ToolbarItem(placement: .primaryAction) {
-                ToolboxButton(
-                    title: "Export",
-                    systemImage: "square.and.arrow.up",
-                    role: .primary,
-                    compact: true
-                ) {
-                    state.openExportSheet()
-                }
-                .help("Export photos (⌘E)")
-            }
+        .padding(.trailing, ToolboxTheme.s4)
+        .frame(height: 52)
+        .background(ToolboxTheme.bg)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(ToolboxTheme.line).frame(height: 1)
         }
     }
 
