@@ -43,6 +43,7 @@ struct MainView: View {
             }
         }
         .background(ToolboxTheme.bg)
+        .background(WindowChromeAccessor(titlebarHeight: 52))
         .preferredColorScheme(.dark)
         .ignoresSafeArea(.container, edges: .top)
         .sheet(isPresented: $state.showExportSheet) {
@@ -251,7 +252,7 @@ struct MainView: View {
 
         return HStack(spacing: ToolboxTheme.s3) {
             // Space for macOS window traffic lights
-            Color.clear.frame(width: 72, height: 1)
+            Color.clear.frame(width: 78, height: 1)
 
             ToolboxButton(
                 title: hasPhotos ? "" : "Open",
@@ -358,6 +359,110 @@ struct MainView: View {
     private func handleDrop(providers: [NSItemProvider]) -> Bool {
         DropURLCollector.collect(providers: providers) { urls in
             state.handleDroppedURLs(urls)
+        }
+    }
+}
+
+private struct WindowChromeAccessor: NSViewRepresentable {
+    let titlebarHeight: CGFloat
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(titlebarHeight: titlebarHeight)
+    }
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView(frame: .zero)
+        DispatchQueue.main.async {
+            if let window = view.window {
+                context.coordinator.attach(to: window)
+            }
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        if let window = nsView.window {
+            context.coordinator.attach(to: window)
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        let titlebarHeight: CGFloat
+        private weak var window: NSWindow?
+        private var observers: [NSObjectProtocol] = []
+
+        init(titlebarHeight: CGFloat) {
+            self.titlebarHeight = titlebarHeight
+        }
+
+        isolated deinit {
+            for obs in observers {
+                NotificationCenter.default.removeObserver(obs)
+            }
+        }
+
+        func attach(to window: NSWindow) {
+            if self.window === window {
+                centerTrafficLights(in: window)
+                return
+            }
+            self.window = window
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.isMovableByWindowBackground = true
+            window.backgroundColor = ToolboxTheme.bgNSColor
+
+            let names: [Notification.Name] = [
+                NSWindow.didResizeNotification,
+                NSWindow.didEndLiveResizeNotification,
+                NSWindow.didExitFullScreenNotification,
+                NSWindow.didBecomeKeyNotification,
+            ]
+            for name in names {
+                let obs = NotificationCenter.default.addObserver(
+                    forName: name,
+                    object: window,
+                    queue: .main
+                ) { [weak self, weak window] _ in
+                    Task { @MainActor in
+                        if let window {
+                            self?.centerTrafficLights(in: window)
+                        }
+                    }
+                }
+                observers.append(obs)
+            }
+            centerTrafficLights(in: window)
+        }
+
+        private func centerTrafficLights(in window: NSWindow) {
+            let buttonTypes: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
+            guard let closeBtn = window.standardWindowButton(.closeButton),
+                  let titlebarView = closeBtn.superview
+            else {
+                return
+            }
+
+            // Expand the titlebar container to match our 52 px top bar and center the 3 dots vertically
+            var containerFrame = titlebarView.frame
+            if let superview = titlebarView.superview {
+                containerFrame.size.height = titlebarHeight
+                containerFrame.origin.y = superview.bounds.height - titlebarHeight
+                titlebarView.frame = containerFrame
+            }
+
+            let btnH = closeBtn.frame.height
+            let centeredY = ((titlebarHeight - btnH) / 2.0).rounded()
+            let xs: [CGFloat] = [18, 38, 58]
+
+            for (idx, type) in buttonTypes.enumerated() {
+                guard let btn = window.standardWindowButton(type) else { continue }
+                var f = btn.frame
+                f.origin.x = xs[idx]
+                f.origin.y = centeredY
+                btn.frame = f
+            }
         }
     }
 }
