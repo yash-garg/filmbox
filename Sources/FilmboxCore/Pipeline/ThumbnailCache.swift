@@ -1,7 +1,17 @@
 import CoreGraphics
-import CoreImage
+@preconcurrency import CoreImage
 import Foundation
 import ImageIO
+
+public struct WorkingImageResult: @unchecked Sendable {
+	public let image: CIImage
+	public let decodedAsRAW: Bool
+
+	public init(image: CIImage, decodedAsRAW: Bool) {
+		self.image = image
+		self.decodedAsRAW = decodedAsRAW
+	}
+}
 
 public actor ThumbnailCache {
 	private struct WorkingKey: Hashable {
@@ -17,7 +27,7 @@ public actor ThumbnailCache {
 	private var filmstripOrder: [String] = []
 	private let maxFilmstripEntries = 400
 
-	private var workingCache: [WorkingKey: (image: CIImage, decodedAsRAW: Bool)] = [:]
+	private var workingCache: [WorkingKey: WorkingImageResult] = [:]
 	private var workingOrder: [WorkingKey] = []
 	private let maxWorkingEntries = 6
 
@@ -45,7 +55,7 @@ public actor ThumbnailCache {
 		return image
 	}
 
-	public func workingImageWithStatus(for item: PhotoItem, edit: PhotoEdit, maxLongEdge: Int = 2048) async -> (image: CIImage, decodedAsRAW: Bool)? {
+	public func workingImageWithStatus(for item: PhotoItem, edit: PhotoEdit, maxLongEdge: Int = 2048) async -> WorkingImageResult? {
 		let key = WorkingKey(
 			itemID: item.id,
 			maxLongEdge: maxLongEdge,
@@ -60,6 +70,7 @@ public actor ThumbnailCache {
 		}
 
 		let loaded = pipeline.loadBaseImageWithStatus(for: item, edit: edit, maxLongEdge: maxLongEdge)
+			.map { WorkingImageResult(image: $0.image, decodedAsRAW: $0.decodedAsRAW) }
 		if let loaded {
 			workingCache[key] = loaded
 			workingOrder.removeAll { $0 == key }
@@ -72,8 +83,8 @@ public actor ThumbnailCache {
 		return loaded
 	}
 
-	public func workingImage(for item: PhotoItem, edit: PhotoEdit, maxLongEdge: Int = 2048) async -> CIImage? {
-		await workingImageWithStatus(for: item, edit: edit, maxLongEdge: maxLongEdge)?.image
+	public func prefetchWorkingImage(for item: PhotoItem, edit: PhotoEdit, maxLongEdge: Int = 2048) async {
+		_ = await workingImageWithStatus(for: item, edit: edit, maxLongEdge: maxLongEdge)
 	}
 
 	public func clear() {

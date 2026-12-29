@@ -1,5 +1,5 @@
 import AppKit
-import CoreImage
+@preconcurrency import CoreImage
 import Darwin
 import FilmboxCore
 import Foundation
@@ -414,7 +414,7 @@ final class AppState {
 			let cache = cache
 			Task { [weak self] in
 				guard let self else { return }
-				let orig = await cache.workingImage(for: item, edit: .default, maxLongEdge: 2048)
+				let orig = await cache.workingImageWithStatus(for: item, edit: .default, maxLongEdge: 2048)?.image
 				guard session.selectedID == item.id else { return }
 				currentOriginalBaseImage = orig
 				rerenderCurrentFromBase()
@@ -510,7 +510,7 @@ final class AppState {
 		prefetchTask = Task.detached(priority: .utility) {
 			for (item, edit) in neighbors {
 				if Task.isCancelled { return }
-				_ = await cache.workingImage(for: item, edit: edit, maxLongEdge: 2048)
+				await cache.prefetchWorkingImage(for: item, edit: edit, maxLongEdge: 2048)
 			}
 		}
 	}

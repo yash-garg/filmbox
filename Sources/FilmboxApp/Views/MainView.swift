@@ -390,6 +390,10 @@ private struct WindowChromeAccessor: NSViewRepresentable {
 		}
 	}
 
+	static func dismantleNSView(_: NSView, coordinator: Coordinator) {
+		coordinator.detach()
+	}
+
 	@MainActor
 	final class Coordinator: NSObject {
 		let titlebarHeight: CGFloat
@@ -400,10 +404,11 @@ private struct WindowChromeAccessor: NSViewRepresentable {
 			self.titlebarHeight = titlebarHeight
 		}
 
-		isolated deinit {
+		func detach() {
 			for obs in observers {
 				NotificationCenter.default.removeObserver(obs)
 			}
+			observers.removeAll()
 		}
 
 		func attach(to window: NSWindow) {
