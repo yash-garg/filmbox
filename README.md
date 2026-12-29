@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/assets/icon.png" alt="Filmbox" width="112">
+
 # Filmbox
 
 **Fast, offline macOS RAW/JPEG photo editor with Fujifilm-inspired 3D LUTs, spot healing, and non-destructive batch export.**
