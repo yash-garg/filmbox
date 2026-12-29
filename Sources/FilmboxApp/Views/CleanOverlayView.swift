@@ -16,35 +16,30 @@ struct CleanOverlayView: View {
 			let longEdge = max(imageFrame.width, imageFrame.height)
 			let previewDiameter = max(10, CGFloat(brushRadius) * longEdge * 2.0)
 
+			// Local coordinate space matches the exact displayed image rectangle (0...imageFrame.width, 0...imageFrame.height)
 			ZStack(alignment: .topLeading) {
-				// Transparent click & hover surface over the image
 				Rectangle()
 					.fill(.clear)
 					.contentShape(Rectangle())
-					.frame(width: imageFrame.width, height: imageFrame.height)
-					.position(x: imageFrame.midX, y: imageFrame.midY)
-					.onContinuousHover { phase in
+					.onContinuousHover(coordinateSpace: .local) { phase in
 						switch phase {
 						case let .active(loc):
-							hoverPoint = CGPoint(
-								x: imageFrame.minX + loc.x,
-								y: imageFrame.minY + loc.y
-							)
+							hoverPoint = loc
 						case .ended:
 							hoverPoint = nil
 						}
 					}
-					.onTapGesture { loc in
+					.onTapGesture(coordinateSpace: .local) { loc in
 						guard imageFrame.width > 1, imageFrame.height > 1 else { return }
-						let nx = Double(loc.x / imageFrame.width)
-						let ny = Double(loc.y / imageFrame.height)
+						let nx = min(max(Double(loc.x / imageFrame.width), 0), 1)
+						let ny = min(max(Double(loc.y / imageFrame.height), 0), 1)
 						onAddSpot(nx, ny)
 					}
 
 				// Existing heal spots (click ring to remove)
 				ForEach(spots) { spot in
-					let sx = imageFrame.minX + CGFloat(spot.x) * imageFrame.width
-					let sy = imageFrame.minY + CGFloat(spot.y) * imageFrame.height
+					let sx = CGFloat(spot.x) * imageFrame.width
+					let sy = CGFloat(spot.y) * imageFrame.height
 					let diameter = max(14, CGFloat(spot.radius) * longEdge * 2.0)
 
 					Button {
@@ -61,13 +56,22 @@ struct CleanOverlayView: View {
 				}
 
 				// Live brush cursor ring
-				if let hoverPoint, imageFrame.contains(hoverPoint) {
+				if let hoverPoint,
+				   hoverPoint.x >= 0, hoverPoint.x <= imageFrame.width,
+				   hoverPoint.y >= 0, hoverPoint.y <= imageFrame.height
+				{
 					Circle()
 						.stroke(ToolboxTheme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
 						.frame(width: previewDiameter, height: previewDiameter)
 						.position(hoverPoint)
 						.allowsHitTesting(false)
 				}
+			}
+			.frame(width: imageFrame.width, height: imageFrame.height)
+			.clipped()
+			.position(x: imageFrame.midX, y: imageFrame.midY)
+			.onChange(of: geo.size) { _, _ in
+				hoverPoint = nil
 			}
 		}
 	}
