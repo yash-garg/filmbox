@@ -20,6 +20,9 @@ struct MainView: View {
         .toolbar {
             toolbarContent
         }
+        .sheet(isPresented: $state.showExportSheet) {
+            ExportSheet(state: state)
+        }
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             handleDrop(providers: providers)
         }
@@ -170,17 +173,11 @@ struct MainView: View {
                 Group {
                     switch state.activeTab {
                     case .look:
-                        Text("Look inspector")
-                            .font(ToolboxTheme.small)
-                            .foregroundStyle(ToolboxTheme.dim)
+                        LookInspector(state: state)
                     case .light:
-                        Text("Light inspector")
-                            .font(ToolboxTheme.small)
-                            .foregroundStyle(ToolboxTheme.dim)
+                        LightInspector(state: state)
                     case .crop:
-                        Text("Crop inspector")
-                            .font(ToolboxTheme.small)
-                            .foregroundStyle(ToolboxTheme.dim)
+                        CropInspector(state: state)
                     }
                 }
                 .padding(ToolboxTheme.s4)
