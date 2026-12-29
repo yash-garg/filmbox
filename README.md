@@ -14,8 +14,6 @@ Built natively in Swift 6, SwiftUI, CoreImage (`CIRAWFilter`), and Metal (`MTKVi
 
 </div>
 
----
-
 ## Why Filmbox
 
 After a trip with a Sony camera, you come home with hundreds of `.ARW` and `.JPG` files. Filmbox lets you open a folder (or a single photo), flip through shots on a fast filmstrip, apply calibrated film simulations, tweak white balance, tone, crop, and sensor dust spots, and batch-export shareable JPEGs/HEIFs — without catalogs, subscriptions, or touching your originals.
