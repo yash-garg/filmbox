@@ -31,42 +31,36 @@ struct InfoInspector: View {
 				}
 
 				// Camera & lens
-				if metadata.camera != nil || metadata.lens != nil || metadata.exposureBias != nil || metadata.capturedAt != nil {
+				let cameraRows: [(String, String)] = [
+					metadata.camera.map { ("Body", $0) },
+					metadata.lens.map { ("Lens", $0) },
+					metadata.exposureBias.map { ("Bias", $0) },
+					metadata.capturedAt.map { ("Taken", $0) },
+				].compactMap(\.self)
+
+				if !cameraRows.isEmpty {
 					VStack(alignment: .leading, spacing: ToolboxTheme.s2) {
 						SectionLabel("Camera")
-						factTable {
-							if let camera = metadata.camera {
-								factRow("Body", camera)
-							}
-							if let lens = metadata.lens {
-								factRow("Lens", lens)
-							}
-							if let bias = metadata.exposureBias {
-								factRow("Bias", bias)
-							}
-							if let date = metadata.capturedAt {
-								factRow("Taken", date)
-							}
-						}
+						factTable(cameraRows)
 					}
 				}
 
 				// File & size details
+				let fileRows: [(String, String)] = [
+					("Name", metadata.fileName),
+					("Format", metadata.fileFormat),
+					("Size", metadata.formattedFileSize),
+					("Dimensions", metadata.megapixels.map { "\(metadata.dimensions) · \($0)" } ?? metadata.dimensions),
+					metadata.colorProfile.map { ("Profile", $0) },
+					metadata.pairedJPEGName.map { name in
+						let text = metadata.formattedPairedJPEGSize.map { "\(name) · \($0)" } ?? name
+						return ("Paired JPEG", text)
+					},
+				].compactMap(\.self)
+
 				VStack(alignment: .leading, spacing: ToolboxTheme.s2) {
 					SectionLabel("File")
-					factTable {
-						factRow("Name", metadata.fileName)
-						factRow("Format", metadata.fileFormat)
-						factRow("Size", metadata.formattedFileSize)
-						factRow("Dimensions", metadata.megapixels.map { "\(metadata.dimensions) · \($0)" } ?? metadata.dimensions)
-						if let profile = metadata.colorProfile {
-							factRow("Profile", profile)
-						}
-						if let pairedName = metadata.pairedJPEGName {
-							let pairedText = metadata.formattedPairedJPEGSize.map { "\(pairedName) · \($0)" } ?? pairedName
-							factRow("Paired JPEG", pairedText)
-						}
-					}
+					factTable(fileRows)
 				}
 
 				// Location (if GPS present)
@@ -76,9 +70,7 @@ struct InfoInspector: View {
 				{
 					VStack(alignment: .leading, spacing: ToolboxTheme.s2) {
 						SectionLabel("Location")
-						factTable {
-							factRow("GPS", coords)
-						}
+						factTable([("GPS", coords)])
 						ToolboxButton(
 							title: "Open in Maps",
 							systemImage: "map",
@@ -137,9 +129,11 @@ struct InfoInspector: View {
 			.frame(width: 1, height: 20)
 	}
 
-	private func factTable(@ViewBuilder content: () -> some View) -> some View {
+	private func factTable(_ rows: [(String, String)]) -> some View {
 		VStack(spacing: 0) {
-			content()
+			ForEach(Array(rows.enumerated()), id: \.offset) { idx, row in
+				factRow(row.0, row.1, showDivider: idx < rows.count - 1)
+			}
 		}
 		.padding(.horizontal, ToolboxTheme.s3)
 		.background(
@@ -148,7 +142,7 @@ struct InfoInspector: View {
 		)
 	}
 
-	private func factRow(_ label: String, _ value: String) -> some View {
+	private func factRow(_ label: String, _ value: String, showDivider: Bool) -> some View {
 		HStack(alignment: .firstTextBaseline, spacing: ToolboxTheme.s3) {
 			Text(label)
 				.font(ToolboxTheme.small)
@@ -163,7 +157,9 @@ struct InfoInspector: View {
 		}
 		.padding(.vertical, 9)
 		.overlay(alignment: .bottom) {
-			Rectangle().fill(ToolboxTheme.line.opacity(0.6)).frame(height: 1)
+			if showDivider {
+				Rectangle().fill(ToolboxTheme.line.opacity(0.6)).frame(height: 1)
+			}
 		}
 	}
 }
