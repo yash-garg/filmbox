@@ -10,6 +10,7 @@ enum InspectorTab: String, CaseIterable, Hashable {
     case light = "Light"
     case crop = "Crop"
     case clean = "Clean"
+    case info = "Info"
 }
 
 enum ExportPhase: Equatable {

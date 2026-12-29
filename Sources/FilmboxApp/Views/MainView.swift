@@ -221,7 +221,8 @@ struct MainView: View {
                         state.rerenderCurrentFromBase()
                     }
                 ),
-                label: { $0.rawValue }
+                label: { $0.rawValue },
+                compact: true
             )
             .padding(ToolboxTheme.s4)
 
@@ -240,6 +241,8 @@ struct MainView: View {
                         CropInspector(state: state)
                     case .clean:
                         CleanInspector(state: state)
+                    case .info:
+                        InfoInspector(state: state)
                     }
                 }
                 .padding(ToolboxTheme.s4)
