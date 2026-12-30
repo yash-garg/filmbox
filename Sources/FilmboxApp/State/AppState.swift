@@ -272,8 +272,8 @@ final class AppState {
 		loadSelectedPhoto()
 	}
 
-	func setFilterKeptOnly(_ keptOnly: Bool) {
-		session.filterKeptOnly = keptOnly
+	func setFilter(_ filter: PhotoFilter) {
+		session.filter = filter
 		if let selectedID = session.selectedID,
 		   !session.visibleItems.contains(where: { $0.id == selectedID })
 		{

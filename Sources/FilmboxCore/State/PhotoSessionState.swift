@@ -14,12 +14,34 @@ public struct CopiedLook: Equatable, Sendable {
 	}
 }
 
+public enum PhotoFilter: String, CaseIterable, Sendable, Identifiable {
+	case all
+	case kept
+	case unkept
+	case edited
+	case unedited
+	case rawOnly
+
+	public var id: String { rawValue }
+
+	public var displayName: String {
+		switch self {
+		case .all: "All"
+		case .kept: "Kept"
+		case .unkept: "Not kept"
+		case .edited: "Edited"
+		case .unedited: "Unedited"
+		case .rawOnly: "RAW only"
+		}
+	}
+}
+
 public struct PhotoSessionState: Sendable {
 	public var items: [PhotoItem]
 	public var edits: [String: PhotoEdit]
 	public var histories: [String: PhotoHistory]
 	public var selectedID: String?
-	public var filterKeptOnly: Bool = false
+	public var filter: PhotoFilter = .all
 	public var copiedLook: CopiedLook?
 
 	private let maxHistoryDepth = 50
@@ -37,8 +59,22 @@ public struct PhotoSessionState: Sendable {
 	}
 
 	public var visibleItems: [PhotoItem] {
-		guard filterKeptOnly else { return items }
-		return items.filter { edit(for: $0.id).kept }
+		items(matching: filter)
+	}
+
+	public func items(matching filter: PhotoFilter) -> [PhotoItem] {
+		switch filter {
+		case .all: items
+		case .kept: items.filter { edit(for: $0.id).kept }
+		case .unkept: items.filter { !edit(for: $0.id).kept }
+		case .edited: items.filter { edit(for: $0.id).hasEdits }
+		case .unedited: items.filter { !edit(for: $0.id).hasEdits }
+		case .rawOnly: items.filter(\.isRAW)
+		}
+	}
+
+	public func count(for filter: PhotoFilter) -> Int {
+		items(matching: filter).count
 	}
 
 	public var selectedItem: PhotoItem? {

@@ -78,3 +78,30 @@ private func makeItem(_ stem: String) -> PhotoItem {
 	#expect(session.undo() == true)
 	#expect(session.edit(for: "A").look == .builtIn(.classicChrome))
 }
+
+@Test func photoFilterReturnsExpectedSubsets() {
+	let rawA = makeItem("A")
+	let jpgB = PhotoItem(
+		id: "B", stem: "B", sourceURL: URL(fileURLWithPath: "/tmp/B.jpg"),
+		pairedJPEGURL: nil, isRAW: false, captureDate: nil, pixelWidth: 4000, pixelHeight: 3000
+	)
+	var session = PhotoSessionState(items: [rawA, jpgB], edits: [:], selectedID: "A")
+	session.updateEdit(for: "A", recordUndo: true) {
+		$0.kept = true
+		$0.look = .builtIn(.classicChrome)
+	}
+
+	#expect(session.count(for: .all) == 2)
+	#expect(session.count(for: .kept) == 1)
+	#expect(session.count(for: .unkept) == 1)
+	#expect(session.count(for: .edited) == 1)
+	#expect(session.count(for: .unedited) == 1)
+	#expect(session.count(for: .rawOnly) == 1)
+
+	session.filter = .unkept
+	#expect(session.visibleItems.map(\.id) == ["B"])
+	session.filter = .unedited
+	#expect(session.visibleItems.map(\.id) == ["B"])
+	session.filter = .rawOnly
+	#expect(session.visibleItems.map(\.id) == ["A"])
+}

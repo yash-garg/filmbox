@@ -5,50 +5,92 @@ struct FilmstripView: View {
 	let state: AppState
 
 	var body: some View {
+		let activeFilter = state.session.filter
+		let isFiltered = activeFilter != .all
+
 		VStack(spacing: 0) {
-			// Top recessed filter header
-			ToolboxSegmented(
-				options: [false, true],
-				selection: Binding(
-					get: { state.session.filterKeptOnly },
-					set: { state.setFilterKeptOnly($0) }
-				),
-				label: { keptOnly in
-					keptOnly ? "Kept \(state.session.keptCount)" : "All \(state.session.items.count)"
-				},
-				compact: true,
-				trackColor: ToolboxTheme.bg
-			)
+			// Compact filter dropdown pill
+			Menu {
+				filterMenuButton(.all)
+				Divider()
+				filterMenuButton(.kept)
+				filterMenuButton(.unkept)
+				Divider()
+				filterMenuButton(.edited)
+				filterMenuButton(.unedited)
+				Divider()
+				filterMenuButton(.rawOnly)
+			} label: {
+				HStack(spacing: 6) {
+					Image(systemName: "line.3.horizontal.decrease")
+						.font(.system(size: 11, weight: .semibold))
+					Text(activeFilter.displayName)
+						.font(ToolboxTheme.small.weight(.semibold))
+						.lineLimit(1)
+					Spacer(minLength: 4)
+					Text("\(state.session.visibleItems.count)")
+						.font(ToolboxTheme.monoSmall)
+						.foregroundStyle(isFiltered ? ToolboxTheme.ink.opacity(0.75) : ToolboxTheme.dim)
+					Image(systemName: "chevron.up.chevron.down")
+						.font(.system(size: 9, weight: .semibold))
+						.foregroundStyle(isFiltered ? ToolboxTheme.ink.opacity(0.7) : ToolboxTheme.faint)
+				}
+				.foregroundStyle(isFiltered ? ToolboxTheme.ink : ToolboxTheme.text)
+				.padding(.horizontal, 10)
+				.frame(height: 32)
+				.frame(maxWidth: .infinity)
+				.background(
+					RoundedRectangle(cornerRadius: ToolboxTheme.rM, style: .continuous)
+						.fill(isFiltered ? ToolboxTheme.paper : ToolboxTheme.bg)
+				)
+			}
+			.menuStyle(.borderlessButton)
+			.menuIndicator(.hidden)
 			.padding(ToolboxTheme.s3)
 
 			Rectangle()
 				.fill(ToolboxTheme.line)
 				.frame(height: 1)
 
-			// Vertical scrollable photo cards
-			ScrollViewReader { proxy in
-				ScrollView(.vertical, showsIndicators: false) {
-					LazyVStack(spacing: ToolboxTheme.s2) {
-						ForEach(state.session.visibleItems) { item in
-							let edit = state.session.edit(for: item.id)
-							FilmstripCard(
-								item: item,
-								isSelected: state.session.selectedID == item.id,
-								isKept: edit.kept,
-								hasEdits: edit.hasEdits,
-								cache: state.cache
-							) {
-								state.selectPhoto(id: item.id)
-							}
-							.id(item.id)
-						}
+			// Vertical scrollable photo cards (or empty filter state)
+			if state.session.visibleItems.isEmpty {
+				VStack(spacing: ToolboxTheme.s3) {
+					Spacer()
+					Text("No \(activeFilter.displayName.lowercased()) photos")
+						.font(ToolboxTheme.small)
+						.foregroundStyle(ToolboxTheme.dim)
+						.multilineTextAlignment(.center)
+					ToolboxButton(title: "Show all", role: .secondary, compact: true) {
+						state.setFilter(.all)
 					}
-					.padding(ToolboxTheme.s3)
+					Spacer()
 				}
-				.onChange(of: state.scrollToSelectionToken) { _, _ in
-					if let id = state.session.selectedID {
-						withAnimation(.easeOut(duration: 0.16)) {
-							proxy.scrollTo(id)
+				.padding(ToolboxTheme.s4)
+			} else {
+				ScrollViewReader { proxy in
+					ScrollView(.vertical, showsIndicators: false) {
+						LazyVStack(spacing: ToolboxTheme.s2) {
+							ForEach(state.session.visibleItems) { item in
+								let edit = state.session.edit(for: item.id)
+								FilmstripCard(
+									item: item,
+									isSelected: state.session.selectedID == item.id,
+									isKept: edit.kept,
+									hasEdits: edit.hasEdits,
+									cache: state.cache
+								) {
+									state.selectPhoto(id: item.id)
+								}
+								.id(item.id)
+							}
+						}
+						.padding(ToolboxTheme.s3)
+					}
+					.onChange(of: state.scrollToSelectionToken) { _, _ in
+						if let id = state.session.selectedID {
+							withAnimation(.easeOut(duration: 0.16)) {
+								proxy.scrollTo(id)
+							}
 						}
 					}
 				}
@@ -57,6 +99,19 @@ struct FilmstripView: View {
 		.frame(width: 176)
 		.frame(maxHeight: .infinity)
 		.background(ToolboxTheme.surface)
+	}
+
+	private func filterMenuButton(_ filter: PhotoFilter) -> some View {
+		let count = state.session.count(for: filter)
+		return Button {
+			state.setFilter(filter)
+		} label: {
+			if state.session.filter == filter {
+				Label("\(filter.displayName) (\(count))", systemImage: "checkmark")
+			} else {
+				Text("\(filter.displayName) (\(count))")
+			}
+		}
 	}
 }
 
