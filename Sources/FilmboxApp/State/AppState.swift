@@ -37,6 +37,7 @@ final class AppState {
 	// UI state
 	var activeTab: InspectorTab = .look
 	var showFilmstrip: Bool = true
+	var scrollToSelectionToken: Int = 0
 	var spotBrushRadius: Double = 0.022
 	var showOriginal: Bool = false
 	var showGrid: Bool = false
@@ -199,6 +200,7 @@ final class AppState {
 
 				recordRecentFolder(result.folderURL)
 				startWatchingFolder(result.folderURL)
+				scrollToSelectionToken += 1
 				await cache.clear()
 				loadSelectedPhoto()
 			} catch {
@@ -258,12 +260,14 @@ final class AppState {
 
 	func selectNext() {
 		session.selectNext()
+		scrollToSelectionToken += 1
 		showOriginal = false
 		loadSelectedPhoto()
 	}
 
 	func selectPrevious() {
 		session.selectPrevious()
+		scrollToSelectionToken += 1
 		showOriginal = false
 		loadSelectedPhoto()
 	}

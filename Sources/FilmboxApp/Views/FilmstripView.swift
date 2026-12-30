@@ -45,10 +45,10 @@ struct FilmstripView: View {
 					}
 					.padding(ToolboxTheme.s3)
 				}
-				.onChange(of: state.session.selectedID) { _, newID in
-					if let newID {
+				.onChange(of: state.scrollToSelectionToken) { _, _ in
+					if let id = state.session.selectedID {
 						withAnimation(.easeOut(duration: 0.16)) {
-							proxy.scrollTo(newID, anchor: .center)
+							proxy.scrollTo(id)
 						}
 					}
 				}
