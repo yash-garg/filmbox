@@ -5,9 +5,9 @@ struct FilmstripView: View {
 	let state: AppState
 
 	var body: some View {
-		VStack(spacing: 0) {
-			// Top filter & photo count
-			VStack(alignment: .leading, spacing: ToolboxTheme.s2) {
+		HStack(spacing: ToolboxTheme.s3) {
+			// Compact All / Kept filter
+			VStack(alignment: .leading, spacing: ToolboxTheme.s1) {
 				ToolboxSegmented(
 					options: [false, true],
 					selection: Binding(
@@ -19,28 +19,25 @@ struct FilmstripView: View {
 					},
 					compact: true
 				)
+				.frame(width: 148)
 
-				HStack {
-					Text("\(state.session.visibleItems.count) \(state.session.visibleItems.count == 1 ? "photo" : "photos")")
-						.font(ToolboxTheme.label)
-						.foregroundStyle(ToolboxTheme.faint)
-					Spacer()
-				}
-				.padding(.horizontal, 2)
+				Text("\(state.session.visibleItems.count) \(state.session.visibleItems.count == 1 ? "photo" : "photos")")
+					.font(ToolboxTheme.label)
+					.foregroundStyle(ToolboxTheme.faint)
+					.padding(.leading, 4)
 			}
-			.padding(ToolboxTheme.s3)
 
 			Rectangle()
 				.fill(ToolboxTheme.line)
-				.frame(height: 1)
+				.frame(width: 1)
+				.padding(.vertical, ToolboxTheme.s2)
 
-			// Vertical scrollable photo cards
 			ScrollViewReader { proxy in
-				ScrollView(.vertical, showsIndicators: false) {
-					LazyVStack(spacing: ToolboxTheme.s2) {
+				ScrollView(.horizontal, showsIndicators: false) {
+					LazyHStack(spacing: ToolboxTheme.s2) {
 						ForEach(state.session.visibleItems) { item in
 							let edit = state.session.edit(for: item.id)
-							FilmstripCard(
+							FilmstripCell(
 								item: item,
 								isSelected: state.session.selectedID == item.id,
 								isKept: edit.kept,
@@ -52,7 +49,8 @@ struct FilmstripView: View {
 							.id(item.id)
 						}
 					}
-					.padding(ToolboxTheme.s3)
+					.padding(.horizontal, ToolboxTheme.s1)
+					.padding(.vertical, ToolboxTheme.s2)
 				}
 				.onChange(of: state.session.selectedID) { _, newID in
 					if let newID {
@@ -63,13 +61,13 @@ struct FilmstripView: View {
 				}
 			}
 		}
-		.frame(width: 176)
-		.frame(maxHeight: .infinity)
+		.padding(.horizontal, ToolboxTheme.s4)
+		.frame(height: 98)
 		.background(ToolboxTheme.surface)
 	}
 }
 
-private struct FilmstripCard: View {
+private struct FilmstripCell: View {
 	let item: PhotoItem
 	let isSelected: Bool
 	let isKept: Bool
@@ -82,7 +80,7 @@ private struct FilmstripCard: View {
 
 	var body: some View {
 		Button(action: action) {
-			VStack(alignment: .leading, spacing: 6) {
+			VStack(spacing: 4) {
 				ZStack(alignment: .topTrailing) {
 					Group {
 						if let thumbnail {
@@ -93,49 +91,41 @@ private struct FilmstripCard: View {
 							ToolboxTheme.raised
 						}
 					}
-					.frame(width: 144, height: 96)
+					.frame(width: 86, height: 58)
 					.clipShape(RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous))
 					.overlay(
 						RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous)
 							.stroke(isSelected ? ToolboxTheme.accent : .clear, lineWidth: 2)
 					)
 
-					// Top-right Kept badge / edited dot
-					HStack(spacing: 4) {
+					HStack(spacing: 3) {
 						if hasEdits {
 							Circle()
 								.fill(ToolboxTheme.accent)
-								.frame(width: 6, height: 6)
+								.frame(width: 5, height: 5)
 						}
 						if isKept {
 							Image(systemName: "checkmark.circle.fill")
-								.font(.system(size: 13, weight: .semibold))
+								.font(.system(size: 11, weight: .semibold))
 								.foregroundStyle(ToolboxTheme.paper)
 								.shadow(color: .black.opacity(0.65), radius: 2)
 						}
 					}
-					.padding(6)
+					.padding(4)
 				}
 
-				HStack(spacing: 4) {
-					Text(item.stem)
-						.font(ToolboxTheme.monoSmall)
-						.foregroundStyle(isSelected ? ToolboxTheme.text : ToolboxTheme.dim)
-						.lineLimit(1)
-						.truncationMode(.middle)
-					Spacer(minLength: 4)
-					Text(item.badgeLabel)
-						.font(ToolboxTheme.label)
-						.foregroundStyle(item.isRAW ? ToolboxTheme.dim : ToolboxTheme.faint)
-				}
-				.padding(.horizontal, 2)
+				Text(item.stem)
+					.font(ToolboxTheme.label)
+					.foregroundStyle(isSelected ? ToolboxTheme.text : ToolboxTheme.faint)
+					.lineLimit(1)
+					.frame(width: 86)
 			}
-			.padding(4)
+			.padding(3)
 			.background(
-				RoundedRectangle(cornerRadius: ToolboxTheme.rM, style: .continuous)
-					.fill(isSelected ? ToolboxTheme.raised : (isHovered ? ToolboxTheme.raised.opacity(0.5) : .clear))
+				RoundedRectangle(cornerRadius: ToolboxTheme.rS + 2, style: .continuous)
+					.fill(isSelected ? ToolboxTheme.raised : (isHovered ? ToolboxTheme.raised.opacity(0.45) : .clear))
 			)
-			.contentShape(RoundedRectangle(cornerRadius: ToolboxTheme.rM, style: .continuous))
+			.contentShape(RoundedRectangle(cornerRadius: ToolboxTheme.rS + 2, style: .continuous))
 		}
 		.buttonStyle(.plain)
 		.onHover { isHovered = $0 }
@@ -148,7 +138,7 @@ private struct FilmstripCard: View {
 					try? await Task.sleep(for: .milliseconds(delay))
 				}
 				if Task.isCancelled { return }
-				if let img = await cache.filmstripThumbnail(for: item, maxPixelSize: 280) {
+				if let img = await cache.filmstripThumbnail(for: item, maxPixelSize: 200) {
 					thumbnail = img
 					return
 				}

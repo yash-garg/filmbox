@@ -88,19 +88,13 @@ struct MainView: View {
 
 	private var editorWorkspace: some View {
 		HStack(spacing: 0) {
-			// Left vertical filmstrip rail
-			if state.showFilmstrip {
-				FilmstripView(state: state)
-
-				Rectangle()
-					.fill(ToolboxTheme.line)
-					.frame(width: 1)
-			}
-
-			// Center: canvas + readout bar
+			// Left/center: canvas + readout bar + collapsible bottom filmstrip
 			VStack(spacing: 0) {
 				canvasStage
 				ReadoutBar(state: state)
+				if state.showFilmstrip {
+					FilmstripView(state: state)
+				}
 			}
 			.frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -237,26 +231,26 @@ struct MainView: View {
 			}
 			.allowsHitTesting(false)
 
-			// Floating bottom-center canvas controls HUD
+			// Floating vertical left-edge canvas controls rail
 			if state.activeTab != .crop, state.activeTab != .clean {
-				VStack {
+				HStack {
+					canvasControlsRail
+						.padding(.leading, ToolboxTheme.s3)
 					Spacer()
-					canvasControlsHUD
-						.padding(.bottom, ToolboxTheme.s5)
 				}
 			}
 		}
 		.frame(maxWidth: .infinity, maxHeight: .infinity)
 	}
 
-	private var canvasControlsHUD: some View {
+	private var canvasControlsRail: some View {
 		let canPrev = (state.session.selectedIndexInVisible ?? 0) > 0
 		let canNext: Bool = {
 			guard let idx = state.session.selectedIndexInVisible else { return false }
 			return idx + 1 < state.session.visibleItems.count
 		}()
 
-		return HStack(spacing: ToolboxTheme.s1) {
+		return VStack(spacing: ToolboxTheme.s1) {
 			hudIconButton("chevron.left", help: "Previous photo (←)", disabled: !canPrev) {
 				state.selectPrevious()
 			}
@@ -266,18 +260,17 @@ struct MainView: View {
 
 			hudDivider
 
-			hudIconButton("minus.magnifyingglass", help: "Zoom out (⌘-)", disabled: !state.isZoomed) {
-				state.zoomOut()
+			hudIconButton("plus.magnifyingglass", help: "Zoom in (⌘+)", disabled: state.zoomScale >= 4.99) {
+				state.zoomIn()
 			}
 
 			Button {
 				state.toggleZoom()
 			} label: {
 				Text(state.isZoomed ? "\(Int((state.zoomScale * 100).rounded()))%" : "Fit")
-					.font(ToolboxTheme.monoSmall.weight(.semibold))
+					.font(ToolboxTheme.label)
 					.foregroundStyle(state.isZoomed ? ToolboxTheme.ink : ToolboxTheme.text)
-					.frame(minWidth: 46, minHeight: 26)
-					.padding(.horizontal, 6)
+					.frame(width: 34, height: 24)
 					.background(
 						RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous)
 							.fill(state.isZoomed ? ToolboxTheme.paper : .clear)
@@ -286,8 +279,8 @@ struct MainView: View {
 			.buttonStyle(.plain)
 			.help("Toggle Fit / Zoom (⌘0 or double-click)")
 
-			hudIconButton("plus.magnifyingglass", help: "Zoom in (⌘+)", disabled: state.zoomScale >= 4.99) {
-				state.zoomIn()
+			hudIconButton("minus.magnifyingglass", help: "Zoom out (⌘-)", disabled: !state.isZoomed) {
+				state.zoomOut()
 			}
 
 			hudDivider
@@ -314,11 +307,11 @@ struct MainView: View {
 				state.resetAllEdits()
 			}
 		}
-		.padding(.horizontal, 6)
-		.frame(height: 36)
+		.padding(.vertical, 6)
+		.frame(width: 44)
 		.background(
 			RoundedRectangle(cornerRadius: ToolboxTheme.rM, style: .continuous)
-				.fill(ToolboxTheme.bg.opacity(0.84))
+				.fill(ToolboxTheme.surface.opacity(0.92))
 		)
 	}
 
@@ -333,7 +326,7 @@ struct MainView: View {
 			Image(systemName: systemImage)
 				.font(.system(size: 13, weight: .medium))
 				.foregroundStyle(isActive ? ToolboxTheme.ink : (disabled ? ToolboxTheme.faint : ToolboxTheme.text))
-				.frame(width: 28, height: 26)
+				.frame(width: 32, height: 28)
 				.background(
 					RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous)
 						.fill(isActive ? ToolboxTheme.paper : .clear)
@@ -348,8 +341,8 @@ struct MainView: View {
 	private var hudDivider: some View {
 		Rectangle()
 			.fill(ToolboxTheme.line)
-			.frame(width: 1, height: 16)
-			.padding(.horizontal, 2)
+			.frame(width: 20, height: 1)
+			.padding(.vertical, 2)
 	}
 
 	private func fittedImageRect(in stageRect: CGRect, aspect: CGFloat) -> CGRect {
@@ -428,7 +421,7 @@ struct MainView: View {
 			if hasPhotos {
 				ToolboxButton(
 					title: "",
-					systemImage: "sidebar.left",
+					systemImage: "rectangle.bottomthird.inset.filled",
 					role: .secondary,
 					compact: true,
 					isActive: state.showFilmstrip
@@ -437,7 +430,7 @@ struct MainView: View {
 						state.showFilmstrip.toggle()
 					}
 				}
-				.help("Toggle photo strip (⌘\\)")
+				.help("Toggle filmstrip (⌘\\)")
 			}
 
 			if hasPhotos {
