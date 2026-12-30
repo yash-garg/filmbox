@@ -111,6 +111,14 @@ struct FilmboxApp: App {
 				.keyboardShortcut("k", modifiers: [])
 				.disabled(appState.session.selectedItem == nil || appState.showExportSheet)
 
+				Button("Edit History") {
+					appState.showHistoryPopover.toggle()
+				}
+				.keyboardShortcut("y", modifiers: .command)
+				.disabled(appState.session.selectedItem == nil || appState.showExportSheet)
+
+				Divider()
+
 				Button("Auto-Grade Photo") {
 					appState.autoGradeCurrentPhoto()
 				}

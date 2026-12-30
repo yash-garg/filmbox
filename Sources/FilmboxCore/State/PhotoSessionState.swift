@@ -17,17 +17,22 @@ public struct CopiedLook: Equatable, Sendable {
 public struct PhotoSessionState: Sendable {
 	public var items: [PhotoItem]
 	public var edits: [String: PhotoEdit]
+	public var histories: [String: PhotoHistory]
 	public var selectedID: String?
 	public var filterKeptOnly: Bool = false
 	public var copiedLook: CopiedLook?
 
-	private var undoStacks: [String: [PhotoEdit]] = [:]
-	private var redoStacks: [String: [PhotoEdit]] = [:]
-	private let maxUndoDepth = 50
+	private let maxHistoryDepth = 50
 
-	public init(items: [PhotoItem] = [], edits: [String: PhotoEdit] = [:], selectedID: String? = nil) {
+	public init(
+		items: [PhotoItem] = [],
+		edits: [String: PhotoEdit] = [:],
+		histories: [String: PhotoHistory] = [:],
+		selectedID: String? = nil
+	) {
 		self.items = items
 		self.edits = edits
+		self.histories = histories
 		self.selectedID = selectedID ?? items.first?.id
 	}
 
@@ -63,62 +68,121 @@ public struct PhotoSessionState: Sendable {
 		return edit(for: id)
 	}
 
+	public func history(for id: String) -> PhotoHistory {
+		if let existing = histories[id] {
+			return existing
+		}
+		let current = edit(for: id)
+		if current == .default {
+			return PhotoHistory()
+		}
+		return PhotoHistory(
+			entries: [
+				EditHistoryEntry(label: "Original", snapshot: .default),
+				EditHistoryEntry(label: "Saved edits", snapshot: current),
+			],
+			currentIndex: 1
+		)
+	}
+
+	public var currentHistory: PhotoHistory {
+		guard let id = selectedID else { return PhotoHistory() }
+		return history(for: id)
+	}
+
 	public var canUndo: Bool {
 		guard let id = selectedID else { return false }
-		return !(undoStacks[id]?.isEmpty ?? true)
+		return history(for: id).canUndo
 	}
 
 	public var canRedo: Bool {
 		guard let id = selectedID else { return false }
-		return !(redoStacks[id]?.isEmpty ?? true)
+		return history(for: id).canRedo
 	}
 
-	public mutating func updateEdit(for id: String, recordUndo: Bool, _ mutate: (inout PhotoEdit) -> Void) {
+	public mutating func updateEdit(
+		for id: String,
+		recordUndo: Bool,
+		historyLabel: String? = nil,
+		_ mutate: (inout PhotoEdit) -> Void
+	) {
 		let previous = edit(for: id)
 		var next = previous
 		mutate(&next)
 		guard next != previous else { return }
 
-		if recordUndo {
-			pushUndo(previous, for: id)
-		}
 		edits[id] = next
+		if recordUndo {
+			let label = historyLabel ?? EditDiffDescriber.describe(from: previous, to: next)
+			appendHistoryEntry(for: id, previous: previous, next: next, label: label)
+		}
 	}
 
-	public mutating func commitUndoSnapshot(for id: String, previous: PhotoEdit) {
+	public mutating func commitUndoSnapshot(for id: String, previous: PhotoEdit, historyLabel: String? = nil) {
 		let current = edit(for: id)
 		guard current != previous else { return }
-		pushUndo(previous, for: id)
+		let label = historyLabel ?? EditDiffDescriber.describe(from: previous, to: current)
+		appendHistoryEntry(for: id, previous: previous, next: current, label: label)
 	}
 
 	@discardableResult
 	public mutating func undo() -> Bool {
-		guard let id = selectedID,
-		      var stack = undoStacks[id],
-		      let previous = stack.popLast()
-		else {
-			return false
-		}
-		let current = edit(for: id)
-		undoStacks[id] = stack
-		redoStacks[id, default: []].append(current)
-		edits[id] = previous
+		guard let id = selectedID else { return false }
+		var hist = history(for: id)
+		guard hist.canUndo else { return false }
+		hist.currentIndex -= 1
+		histories[id] = hist
+		edits[id] = hist.entries[hist.currentIndex].snapshot
 		return true
 	}
 
 	@discardableResult
 	public mutating func redo() -> Bool {
-		guard let id = selectedID,
-		      var stack = redoStacks[id],
-		      let next = stack.popLast()
-		else {
-			return false
-		}
-		let current = edit(for: id)
-		redoStacks[id] = stack
-		undoStacks[id, default: []].append(current)
-		edits[id] = next
+		guard let id = selectedID else { return false }
+		var hist = history(for: id)
+		guard hist.canRedo else { return false }
+		hist.currentIndex += 1
+		histories[id] = hist
+		edits[id] = hist.entries[hist.currentIndex].snapshot
 		return true
+	}
+
+	@discardableResult
+	public mutating func jumpToHistory(index: Int) -> Bool {
+		guard let id = selectedID else { return false }
+		var hist = history(for: id)
+		guard index >= 0, index < hist.entries.count, index != hist.currentIndex else { return false }
+		hist.currentIndex = index
+		histories[id] = hist
+		edits[id] = hist.entries[index].snapshot
+		return true
+	}
+
+	public mutating func saveVersion(name: String) {
+		guard let id = selectedID else { return }
+		let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+		let label = trimmed.isEmpty ? "Version \(history(for: id).versions.count + 1)" : trimmed
+		var hist = history(for: id)
+		hist.versions.append(NamedVersion(name: label, snapshot: edit(for: id)))
+		histories[id] = hist
+	}
+
+	@discardableResult
+	public mutating func applyVersion(id versionID: UUID) -> Bool {
+		guard let photoID = selectedID else { return false }
+		let hist = history(for: photoID)
+		guard let version = hist.versions.first(where: { $0.id == versionID }) else { return false }
+		updateEdit(for: photoID, recordUndo: true, historyLabel: "Version · \(version.name)") { edit in
+			edit = version.snapshot
+		}
+		return true
+	}
+
+	public mutating func deleteVersion(id versionID: UUID) {
+		guard let photoID = selectedID else { return }
+		var hist = history(for: photoID)
+		hist.versions.removeAll { $0.id == versionID }
+		histories[photoID] = hist
 	}
 
 	public mutating func copyLookFromSelected() {
@@ -129,7 +193,7 @@ public struct PhotoSessionState: Sendable {
 
 	public mutating func pasteLookToSelected() {
 		guard let id = selectedID, let copied = copiedLook else { return }
-		updateEdit(for: id, recordUndo: true) { e in
+		updateEdit(for: id, recordUndo: true, historyLabel: "Paste look") { e in
 			e.look = copied.look
 			e.lookStrength = copied.lookStrength
 			e.grain = copied.grain
@@ -145,7 +209,7 @@ public struct PhotoSessionState: Sendable {
 
 		var updatedCount = 0
 		for item in items where item.id != sourceID {
-			updateEdit(for: item.id, recordUndo: true) { target in
+			updateEdit(for: item.id, recordUndo: true, historyLabel: "Batch dust spots") { target in
 				for spot in sourceSpots {
 					let alreadyPresent = target.spots.contains { existing in
 						abs(existing.x - spot.x) < 0.005 && abs(existing.y - spot.y) < 0.005
@@ -196,13 +260,21 @@ public struct PhotoSessionState: Sendable {
 		}
 	}
 
-	private mutating func pushUndo(_ snapshot: PhotoEdit, for id: String) {
-		var stack = undoStacks[id] ?? []
-		stack.append(snapshot)
-		if stack.count > maxUndoDepth {
-			stack.removeFirst(stack.count - maxUndoDepth)
+	private mutating func appendHistoryEntry(for id: String, previous: PhotoEdit, next: PhotoEdit, label: String) {
+		var hist = histories[id] ?? PhotoHistory(
+			entries: [EditHistoryEntry(label: "Original", snapshot: previous)],
+			currentIndex: 0
+		)
+		// Drop any redo branch ahead of currentIndex
+		if hist.currentIndex + 1 < hist.entries.count {
+			hist.entries = Array(hist.entries.prefix(hist.currentIndex + 1))
 		}
-		undoStacks[id] = stack
-		redoStacks[id] = []
+		hist.entries.append(EditHistoryEntry(label: label, snapshot: next))
+		if hist.entries.count > maxHistoryDepth {
+			// Keep index 0 ("Original") pinned, drop oldest intermediate step
+			hist.entries.remove(at: 1)
+		}
+		hist.currentIndex = hist.entries.count - 1
+		histories[id] = hist
 	}
 }

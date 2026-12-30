@@ -467,6 +467,20 @@ struct MainView: View {
 			if hasPhotos {
 				HStack(spacing: ToolboxTheme.s2) {
 					ToolboxButton(
+						title: "",
+						systemImage: "clock.arrow.circlepath",
+						role: .secondary,
+						compact: true,
+						isActive: state.showHistoryPopover
+					) {
+						state.showHistoryPopover.toggle()
+					}
+					.help("Edit history & versions (⌘Y)")
+					.popover(isPresented: $state.showHistoryPopover, arrowEdge: .bottom) {
+						HistoryPopoverView(state: state)
+					}
+
+					ToolboxButton(
 						title: "Original",
 						systemImage: state.showOriginal ? "eye.slash.fill" : "eye",
 						role: .secondary,

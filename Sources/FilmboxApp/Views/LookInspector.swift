@@ -11,6 +11,30 @@ struct LookInspector: View {
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: ToolboxTheme.s5) {
+			// Live RGB & Luma Histogram
+			VStack(alignment: .leading, spacing: ToolboxTheme.s2) {
+				HStack {
+					SectionLabel("Histogram")
+					if let hist = state.currentHistogram {
+						HStack(spacing: 6) {
+							if hist.shadowClipped {
+								Circle()
+									.fill(Color(hex: 0x4A9EFF))
+									.frame(width: 6, height: 6)
+									.help("Shadows clipped")
+							}
+							if hist.highlightClipped {
+								Circle()
+									.fill(ToolboxTheme.accent)
+									.frame(width: 6, height: 6)
+									.help("Highlights clipped")
+							}
+						}
+					}
+				}
+				HistogramView(histogram: state.currentHistogram)
+			}
+
 			VStack(alignment: .leading, spacing: ToolboxTheme.s2) {
 				SectionLabel("Auto grade")
 				HStack(spacing: ToolboxTheme.s2) {
@@ -120,6 +144,9 @@ struct LookInspector: View {
 				.opacity(state.session.currentEdit.look == .builtIn(.original) ? 0.45 : 1.0)
 				.help("Export the selected look as a 33³ .cube 3D LUT")
 			}
+		}
+		.onAppear {
+			state.scheduleHistogramRefresh()
 		}
 	}
 

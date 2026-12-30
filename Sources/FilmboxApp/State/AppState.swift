@@ -43,6 +43,7 @@ final class AppState {
 	var zoomScale: CGFloat = 1.0
 	var isLoadingWorkingImage: Bool = false
 	var showExportSheet: Bool = false
+	var showHistoryPopover: Bool = false
 	var errorBanner: String?
 
 	var isZoomed: Bool {
@@ -180,6 +181,7 @@ final class AppState {
 				session = PhotoSessionState(
 					items: result.items,
 					edits: loadStatus.edits,
+					histories: loadStatus.histories,
 					selectedID: result.initialSelectionID
 				)
 				showOriginal = false
@@ -344,6 +346,33 @@ final class AppState {
 			scheduleSidecarSave()
 			scheduleEstimateRefresh()
 		}
+	}
+
+	func jumpToHistory(index: Int) {
+		if session.jumpToHistory(index: index) {
+			loadSelectedPhoto(refreshLookThumbnails: false, prefetch: false)
+			scheduleSidecarSave()
+			scheduleEstimateRefresh()
+		}
+	}
+
+	func saveVersion(name: String) {
+		session.saveVersion(name: name)
+		scheduleSidecarSave()
+		showTransientBanner("Saved version")
+	}
+
+	func applyVersion(id: UUID) {
+		if session.applyVersion(id: id) {
+			loadSelectedPhoto(refreshLookThumbnails: false, prefetch: false)
+			scheduleSidecarSave()
+			scheduleEstimateRefresh()
+		}
+	}
+
+	func deleteVersion(id: UUID) {
+		session.deleteVersion(id: id)
+		scheduleSidecarSave()
 	}
 
 	var uneditedCount: Int {
@@ -711,7 +740,7 @@ final class AppState {
 				currentRenderedImage = pipeline.render(baseImage: base, isRAW: item.isRAW, edit: edit, applyCrop: applyCrop)
 			}
 		}
-		if activeTab == .light {
+		if activeTab == .look {
 			scheduleHistogramRefresh()
 		}
 	}
@@ -885,7 +914,7 @@ final class AppState {
 		saveTask = nil
 		guard hasUnsavedSidecarChanges, let folder = folderURL else { return }
 		hasUnsavedSidecarChanges = false
-		try? SidecarStore.save(session.edits, to: folder)
+		try? SidecarStore.save(session.edits, histories: session.histories, to: folder)
 	}
 
 	private func scheduleSidecarSave() {
@@ -893,11 +922,12 @@ final class AppState {
 		guard let folder = folderURL else { return }
 		hasUnsavedSidecarChanges = true
 		let editsSnapshot = session.edits
+		let historiesSnapshot = session.histories
 		saveTask = Task { [weak self] in
 			try? await Task.sleep(for: .milliseconds(300))
 			guard !Task.isCancelled else { return }
 			await Task.detached(priority: .utility) {
-				try? SidecarStore.save(editsSnapshot, to: folder)
+				try? SidecarStore.save(editsSnapshot, histories: historiesSnapshot, to: folder)
 			}.value
 			guard !Task.isCancelled else { return }
 			self?.hasUnsavedSidecarChanges = false
