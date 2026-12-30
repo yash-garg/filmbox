@@ -485,6 +485,17 @@ final class AppState {
 		}
 	}
 
+	func resetAllEdits() {
+		updateCurrentEdit(recordUndo: true, reloadRAWIfNeeded: true) { edit in
+			let kept = edit.kept
+			let space = edit.colorSpace
+			edit = .default
+			edit.kept = kept
+			edit.colorSpace = space
+		}
+		showTransientBanner("Reset all edits")
+	}
+
 	func autoStraightenHorizon() {
 		guard !isDetectingHorizon, let base = currentBaseImage, let item = session.selectedItem else { return }
 		// Render without straighten so Vision measures the true un-straightened horizon

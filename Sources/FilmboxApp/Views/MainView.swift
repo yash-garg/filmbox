@@ -297,6 +297,14 @@ struct MainView: View {
 			hudIconButton("doc.on.doc", help: "Copy edited photo (⌘C)") {
 				state.copyEditedPhotoToClipboard()
 			}
+
+			hudIconButton(
+				"arrow.counterclockwise",
+				help: "Reset all edits (⇧⌘R)",
+				disabled: !state.session.currentEdit.hasEdits
+			) {
+				state.resetAllEdits()
+			}
 		}
 		.padding(.horizontal, 6)
 		.frame(height: 36)

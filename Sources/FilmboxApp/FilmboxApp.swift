@@ -117,6 +117,12 @@ struct FilmboxApp: App {
 				.keyboardShortcut("a", modifiers: [.command, .shift])
 				.disabled(appState.session.selectedItem == nil || appState.showExportSheet || appState.isAutoGrading)
 
+				Button("Reset All Edits") {
+					appState.resetAllEdits()
+				}
+				.keyboardShortcut("r", modifiers: [.command, .shift])
+				.disabled(!appState.session.currentEdit.hasEdits || appState.showExportSheet)
+
 				Divider()
 
 				Button(appState.showOriginal ? "Show Edited" : "Show Original") {
