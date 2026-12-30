@@ -94,26 +94,24 @@ private struct FilmstripCard: View {
 						}
 					}
 					.frame(width: 144, height: 96)
+					.overlay(alignment: .topLeading) {
+						if hasEdits {
+							EditedCornerFlap(isSelected: isSelected)
+						}
+					}
 					.clipShape(RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous))
 					.overlay(
 						RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous)
 							.stroke(isSelected ? ToolboxTheme.accent : .clear, lineWidth: 2)
 					)
 
-					HStack(spacing: 4) {
-						if hasEdits {
-							Circle()
-								.fill(ToolboxTheme.accent)
-								.frame(width: 6, height: 6)
-						}
-						if isKept {
-							Image(systemName: "checkmark.circle.fill")
-								.font(.system(size: 13, weight: .semibold))
-								.foregroundStyle(ToolboxTheme.paper)
-								.shadow(color: .black.opacity(0.65), radius: 2)
-						}
+					if isKept {
+						Image(systemName: "checkmark.circle.fill")
+							.font(.system(size: 13, weight: .semibold))
+							.foregroundStyle(ToolboxTheme.paper)
+							.shadow(color: .black.opacity(0.65), radius: 2)
+							.padding(6)
 					}
-					.padding(6)
 				}
 
 				HStack(spacing: 4) {
@@ -153,5 +151,35 @@ private struct FilmstripCard: View {
 				}
 			}
 		}
+	}
+}
+
+private struct EditedCornerFlap: View {
+	let isSelected: Bool
+	private let size: CGFloat = 18
+
+	var body: some View {
+		ZStack {
+			// Dark recessed triangle behind the folded corner
+			Path { p in
+				p.move(to: .zero)
+				p.addLine(to: CGPoint(x: size, y: 0))
+				p.addLine(to: CGPoint(x: 0, y: size))
+				p.closeSubpath()
+			}
+			.fill(ToolboxTheme.bg.opacity(0.82))
+
+			// Folded corner flap
+			Path { p in
+				p.move(to: CGPoint(x: size, y: 0))
+				p.addLine(to: CGPoint(x: 0, y: size))
+				p.addLine(to: CGPoint(x: size, y: size))
+				p.closeSubpath()
+			}
+			.fill(isSelected ? ToolboxTheme.accent : ToolboxTheme.paper.opacity(0.88))
+			.shadow(color: .black.opacity(0.45), radius: 1.5, x: 1, y: 1)
+		}
+		.frame(width: size, height: size)
+		.allowsHitTesting(false)
 	}
 }
