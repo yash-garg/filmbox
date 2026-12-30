@@ -4,7 +4,7 @@ import SwiftUI
 
 struct MainView: View {
 	@Bindable var state: AppState
-	@AppStorage("Filmbox.inspectorWidth") private var inspectorWidth: Double = 320
+	@AppStorage("Filmbox.inspectorWidth") private var inspectorWidth: Double = 348
 	@State private var dragStartInspectorWidth: Double?
 	@State private var isHoveringDivider = false
 	@State private var isDropTargeted = false
@@ -131,20 +131,20 @@ struct MainView: View {
 							dragStartInspectorWidth = inspectorWidth
 						}
 						let base = dragStartInspectorWidth ?? inspectorWidth
-						inspectorWidth = min(max(base - Double(value.translation.width), 280), 480)
+						inspectorWidth = min(max(base - Double(value.translation.width), 310), 500)
 					}
 					.onEnded { _ in
 						dragStartInspectorWidth = nil
 					}
 			)
 			.onTapGesture(count: 2) {
-				inspectorWidth = 320
+				inspectorWidth = 348
 			}
 			.help("Drag to resize sidebar (double-click to reset)")
 
-			// Right inspector panel (resizable 280...480 px)
+			// Right inspector panel (resizable 310...500 px)
 			inspectorSidebar
-				.frame(width: CGFloat(inspectorWidth))
+				.frame(width: CGFloat(max(310, inspectorWidth)))
 				.frame(maxHeight: .infinity)
 				.background(ToolboxTheme.bg)
 		}

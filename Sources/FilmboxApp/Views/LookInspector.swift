@@ -202,6 +202,7 @@ private struct LookCard: View {
 					.font(ToolboxTheme.small.weight(.semibold))
 					.foregroundStyle(isSelected ? ToolboxTheme.ink : ToolboxTheme.text)
 					.lineLimit(1)
+					.minimumScaleFactor(0.82)
 					.frame(maxWidth: .infinity, alignment: .leading)
 					.padding(.horizontal, ToolboxTheme.s2)
 					.frame(height: 28)

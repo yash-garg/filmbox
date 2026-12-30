@@ -160,6 +160,7 @@ struct InfoInspector: View {
 				.foregroundStyle(ToolboxTheme.text)
 				.frame(maxWidth: .infinity, alignment: .trailing)
 				.multilineTextAlignment(.trailing)
+				.fixedSize(horizontal: false, vertical: true)
 				.textSelection(.enabled)
 		}
 		.padding(.vertical, 9)

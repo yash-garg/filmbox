@@ -19,18 +19,20 @@ struct ToolboxButton: View {
 
 	var body: some View {
 		Button(action: action) {
-			HStack(spacing: ToolboxTheme.s2) {
+			HStack(spacing: compact ? 6 : ToolboxTheme.s2) {
 				if let systemImage {
 					Image(systemName: systemImage)
-						.font(.system(size: compact ? 13 : 14, weight: .medium))
+						.font(.system(size: compact ? 12.5 : 14, weight: .medium))
 				}
 				if !title.isEmpty {
 					Text(title)
 						.font(compact ? ToolboxTheme.small.weight(.semibold) : ToolboxTheme.body)
+						.lineLimit(1)
+						.minimumScaleFactor(0.85)
 				}
 			}
 			.foregroundStyle(foregroundColor)
-			.padding(.horizontal, compact ? ToolboxTheme.s3 : ToolboxTheme.s4)
+			.padding(.horizontal, compact ? 10 : ToolboxTheme.s4)
 			.frame(height: compact ? 32 : 40)
 			.frame(maxWidth: fullWidth ? .infinity : nil)
 			.background(
@@ -84,6 +86,9 @@ struct ToolboxSegmented<Option: Hashable>: View {
 					Text(label(option))
 						.font(compact ? ToolboxTheme.small.weight(.semibold) : ToolboxTheme.body)
 						.foregroundStyle(isSelected ? ToolboxTheme.ink : ToolboxTheme.dim)
+						.lineLimit(1)
+						.minimumScaleFactor(0.82)
+						.padding(.horizontal, 4)
 						.frame(maxWidth: .infinity)
 						.frame(height: compact ? 28 : 34)
 						.background(

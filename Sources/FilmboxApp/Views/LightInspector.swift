@@ -56,6 +56,9 @@ struct LightInspector: View {
 							Text(preset.displayName)
 								.font(ToolboxTheme.small.weight(.semibold))
 								.foregroundStyle(isSelected ? ToolboxTheme.ink : ToolboxTheme.dim)
+								.lineLimit(1)
+								.minimumScaleFactor(0.82)
+								.padding(.horizontal, 4)
 								.frame(maxWidth: .infinity)
 								.frame(height: 30)
 								.background(
