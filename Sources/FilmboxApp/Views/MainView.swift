@@ -445,110 +445,126 @@ struct MainView: View {
 	private var topBar: some View {
 		let hasPhotos = state.folderURL != nil && !state.session.items.isEmpty
 
-		return HStack(spacing: ToolboxTheme.s3) {
-			// Space for macOS window traffic lights
-			Color.clear.frame(width: 78, height: 1)
-
-			ToolboxButton(
-				title: hasPhotos ? "" : "Open",
-				systemImage: "folder",
-				role: .secondary,
-				compact: true
-			) {
-				state.presentOpenFolderPanel()
-			}
-			.help("Open photo or folder (⌘O)")
-
+		return ZStack {
+			// True center title: folder + photo stem + "2 of 14" badge (no `/` or `·` clutter)
 			if hasPhotos {
-				ToolboxButton(
-					title: "",
-					systemImage: "sidebar.left",
-					role: .secondary,
-					compact: true,
-					isActive: state.showFilmstrip
-				) {
-					withAnimation(.easeOut(duration: 0.16)) {
-						state.showFilmstrip.toggle()
-					}
-				}
-				.help("Toggle photo sidebar (⌘\\)")
-			}
+				let idx = (state.session.selectedIndexInVisible ?? 0) + 1
+				let total = state.session.visibleItems.count
+				let stem = state.session.selectedItem?.stem ?? ""
 
-			if hasPhotos {
 				HStack(spacing: ToolboxTheme.s2) {
 					Text(windowTitle)
+						.font(ToolboxTheme.small)
+						.foregroundStyle(ToolboxTheme.dim)
+						.lineLimit(1)
+
+					Text(stem)
 						.font(ToolboxTheme.body)
 						.foregroundStyle(ToolboxTheme.text)
 						.lineLimit(1)
 
-					if !windowSubtitle.isEmpty {
-						Text("·")
-							.foregroundStyle(ToolboxTheme.faint)
-						Text(windowSubtitle)
-							.font(ToolboxTheme.monoSmall)
-							.foregroundStyle(ToolboxTheme.dim)
-							.lineLimit(1)
-					}
+					Text("\(idx) of \(total)")
+						.font(ToolboxTheme.label)
+						.foregroundStyle(ToolboxTheme.dim)
+						.padding(.horizontal, 7)
+						.frame(height: 20)
+						.background(
+							RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous)
+								.fill(ToolboxTheme.surface)
+						)
 				}
+				.allowsHitTesting(false)
 			} else {
 				Text("Filmbox")
 					.font(ToolboxTheme.body)
 					.foregroundStyle(ToolboxTheme.dim)
+					.allowsHitTesting(false)
 			}
 
-			Spacer()
+			// Left & right button clusters
+			HStack(spacing: ToolboxTheme.s2) {
+				// Space for macOS window traffic lights
+				Color.clear.frame(width: 78, height: 1)
 
-			if hasPhotos {
-				HStack(spacing: ToolboxTheme.s2) {
+				ToolboxButton(
+					title: hasPhotos ? "" : "Open",
+					systemImage: "folder",
+					role: .secondary,
+					compact: true
+				) {
+					state.presentOpenFolderPanel()
+				}
+				.help("Open photo or folder (⌘O)")
+
+				if hasPhotos {
 					ToolboxButton(
 						title: "",
-						systemImage: "clock.arrow.circlepath",
+						systemImage: "sidebar.left",
 						role: .secondary,
 						compact: true,
-						isActive: state.showHistoryPopover
+						isActive: state.showFilmstrip
 					) {
-						state.showHistoryPopover.toggle()
+						withAnimation(.easeOut(duration: 0.16)) {
+							state.showFilmstrip.toggle()
+						}
 					}
-					.help("Edit history & versions (⌘Y)")
-					.popover(isPresented: $state.showHistoryPopover, arrowEdge: .bottom) {
-						HistoryPopoverView(state: state)
-					}
+					.help("Toggle photo sidebar (⌘\\)")
+				}
 
-					ToolboxButton(
-						title: "Original",
-						systemImage: state.showOriginal ? "eye.slash.fill" : "eye",
-						role: .secondary,
-						compact: true,
-						isActive: state.showOriginal
-					) {
-						state.toggleShowOriginal()
-					}
-					.help("Compare original (hold Space)")
+				Spacer()
 
-					ToolboxButton(
-						title: state.session.currentEdit.kept ? "Kept" : "Keep",
-						systemImage: state.session.currentEdit.kept ? "checkmark.circle.fill" : "checkmark.circle",
-						role: .secondary,
-						compact: true,
-						isActive: state.session.currentEdit.kept
-					) {
-						state.toggleKeep()
-					}
-					.help("Mark photo as Kept (K)")
+				if hasPhotos {
+					HStack(spacing: ToolboxTheme.s2) {
+						ToolboxButton(
+							title: "",
+							systemImage: "clock.arrow.circlepath",
+							role: .secondary,
+							compact: true,
+							isActive: state.showHistoryPopover
+						) {
+							state.showHistoryPopover.toggle()
+						}
+						.help("Edit history & versions (⌘Y)")
+						.popover(isPresented: $state.showHistoryPopover, arrowEdge: .bottom) {
+							HistoryPopoverView(state: state)
+						}
 
-					ToolboxButton(
-						title: "Export",
-						systemImage: "square.and.arrow.up",
-						role: .primary,
-						compact: true
-					) {
-						state.openExportSheet()
+						ToolboxButton(
+							title: "Original",
+							systemImage: state.showOriginal ? "eye.slash.fill" : "eye",
+							role: .secondary,
+							compact: true,
+							isActive: state.showOriginal
+						) {
+							state.toggleShowOriginal()
+						}
+						.help("Compare original (hold Space)")
+
+						ToolboxButton(
+							title: state.session.currentEdit.kept ? "Kept" : "Keep",
+							systemImage: state.session.currentEdit.kept ? "checkmark.circle.fill" : "checkmark.circle",
+							role: .secondary,
+							compact: true,
+							isActive: state.session.currentEdit.kept
+						) {
+							state.toggleKeep()
+						}
+						.help("Mark photo as Kept (K)")
+
+						ToolboxButton(
+							title: "Export",
+							systemImage: "square.and.arrow.up",
+							role: .primary,
+							compact: true
+						) {
+							state.openExportSheet()
+						}
+						.help("Export photos (⌘E)")
 					}
-					.help("Export photos (⌘E)")
 				}
 			}
+			.padding(.trailing, ToolboxTheme.s4)
 		}
-		.padding(.trailing, ToolboxTheme.s4)
 		.frame(height: 52)
 		.background(
 			ZStack {

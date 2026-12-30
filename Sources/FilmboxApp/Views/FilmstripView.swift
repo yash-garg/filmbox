@@ -6,28 +6,19 @@ struct FilmstripView: View {
 
 	var body: some View {
 		VStack(spacing: 0) {
-			// Top filter & photo count
-			VStack(alignment: .leading, spacing: ToolboxTheme.s2) {
-				ToolboxSegmented(
-					options: [false, true],
-					selection: Binding(
-						get: { state.session.filterKeptOnly },
-						set: { state.setFilterKeptOnly($0) }
-					),
-					label: { keptOnly in
-						keptOnly ? "Kept (\(state.session.keptCount))" : "All"
-					},
-					compact: true
-				)
-
-				HStack {
-					Text("\(state.session.visibleItems.count) \(state.session.visibleItems.count == 1 ? "photo" : "photos")")
-						.font(ToolboxTheme.label)
-						.foregroundStyle(ToolboxTheme.faint)
-					Spacer()
-				}
-				.padding(.horizontal, 2)
-			}
+			// Top recessed filter header
+			ToolboxSegmented(
+				options: [false, true],
+				selection: Binding(
+					get: { state.session.filterKeptOnly },
+					set: { state.setFilterKeptOnly($0) }
+				),
+				label: { keptOnly in
+					keptOnly ? "Kept \(state.session.keptCount)" : "All \(state.session.items.count)"
+				},
+				compact: true,
+				trackColor: ToolboxTheme.bg
+			)
 			.padding(ToolboxTheme.s3)
 
 			Rectangle()
