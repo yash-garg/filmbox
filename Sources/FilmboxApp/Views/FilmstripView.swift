@@ -3,23 +3,16 @@ import SwiftUI
 
 struct FilmstripView: View {
 	let state: AppState
+	@State private var showFilterPopover = false
 
 	var body: some View {
 		let activeFilter = state.session.filter
 		let isFiltered = activeFilter != .all
 
 		VStack(spacing: 0) {
-			// Compact filter dropdown pill
-			Menu {
-				filterMenuButton(.all)
-				Divider()
-				filterMenuButton(.kept)
-				filterMenuButton(.unkept)
-				Divider()
-				filterMenuButton(.edited)
-				filterMenuButton(.unedited)
-				Divider()
-				filterMenuButton(.rawOnly)
+			// Toolbox-styled filter button + matching dark popover
+			Button {
+				showFilterPopover.toggle()
 			} label: {
 				HStack(spacing: 6) {
 					Image(systemName: "line.3.horizontal.decrease")
@@ -31,7 +24,7 @@ struct FilmstripView: View {
 					Text("\(state.session.visibleItems.count)")
 						.font(ToolboxTheme.monoSmall)
 						.foregroundStyle(isFiltered ? ToolboxTheme.ink.opacity(0.75) : ToolboxTheme.dim)
-					Image(systemName: "chevron.up.chevron.down")
+					Image(systemName: "chevron.down")
 						.font(.system(size: 9, weight: .semibold))
 						.foregroundStyle(isFiltered ? ToolboxTheme.ink.opacity(0.7) : ToolboxTheme.faint)
 				}
@@ -41,11 +34,14 @@ struct FilmstripView: View {
 				.frame(maxWidth: .infinity)
 				.background(
 					RoundedRectangle(cornerRadius: ToolboxTheme.rM, style: .continuous)
-						.fill(isFiltered ? ToolboxTheme.paper : ToolboxTheme.bg)
+						.fill(isFiltered ? ToolboxTheme.paper : ToolboxTheme.raised)
 				)
+				.contentShape(RoundedRectangle(cornerRadius: ToolboxTheme.rM, style: .continuous))
 			}
-			.menuStyle(.borderlessButton)
-			.menuIndicator(.hidden)
+			.buttonStyle(.plain)
+			.popover(isPresented: $showFilterPopover, arrowEdge: .bottom) {
+				filterPopover
+			}
 			.padding(ToolboxTheme.s3)
 
 			Rectangle()
@@ -101,17 +97,57 @@ struct FilmstripView: View {
 		.background(ToolboxTheme.surface)
 	}
 
-	private func filterMenuButton(_ filter: PhotoFilter) -> some View {
+	private var filterPopover: some View {
+		VStack(spacing: ToolboxTheme.s1) {
+			filterRow(.all)
+			filterDivider
+			filterRow(.kept)
+			filterRow(.unkept)
+			filterDivider
+			filterRow(.edited)
+			filterRow(.unedited)
+			filterDivider
+			filterRow(.rawOnly)
+		}
+		.padding(ToolboxTheme.s2)
+		.frame(width: 190)
+		.background(ToolboxTheme.surface)
+		.preferredColorScheme(.dark)
+	}
+
+	private var filterDivider: some View {
+		Rectangle()
+			.fill(ToolboxTheme.line)
+			.frame(height: 1)
+			.padding(.vertical, 2)
+			.padding(.horizontal, 4)
+	}
+
+	private func filterRow(_ filter: PhotoFilter) -> some View {
+		let isSelected = state.session.filter == filter
 		let count = state.session.count(for: filter)
 		return Button {
 			state.setFilter(filter)
+			showFilterPopover = false
 		} label: {
-			if state.session.filter == filter {
-				Label("\(filter.displayName) (\(count))", systemImage: "checkmark")
-			} else {
-				Text("\(filter.displayName) (\(count))")
+			HStack {
+				Text(filter.displayName)
+					.font(ToolboxTheme.small.weight(.semibold))
+					.foregroundStyle(isSelected ? ToolboxTheme.ink : ToolboxTheme.text)
+				Spacer()
+				Text("\(count)")
+					.font(ToolboxTheme.monoSmall)
+					.foregroundStyle(isSelected ? ToolboxTheme.ink.opacity(0.75) : ToolboxTheme.dim)
 			}
+			.padding(.horizontal, 10)
+			.frame(height: 30)
+			.background(
+				RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous)
+					.fill(isSelected ? ToolboxTheme.paper : .clear)
+			)
+			.contentShape(RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous))
 		}
+		.buttonStyle(.plain)
 	}
 }
 
