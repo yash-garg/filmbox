@@ -1,5 +1,5 @@
 import AppKit
-import CoreImage
+@preconcurrency import CoreImage
 import FilmboxCore
 import Metal
 import MetalKit
@@ -34,25 +34,52 @@ struct MetalCanvasView: NSViewRepresentable {
 	}
 
 	func updateNSView(_ nsView: MTKView, context: Context) {
-		context.coordinator.image = image
-		context.coordinator.zoomScale = zoomScale
-		context.coordinator.outputColorSpace = colorSpace
-		context.coordinator.panOffset = panOffset
+		context.coordinator.update(
+			image: image,
+			zoomScale: zoomScale,
+			outputColorSpace: colorSpace,
+			panOffset: panOffset
+		)
 		nsView.colorspace = pipeline.cgColorSpace(for: colorSpace)
 		nsView.setNeedsDisplay(nsView.bounds)
 	}
 
 	final class Coordinator: NSObject, MTKViewDelegate {
 		let pipeline: ImagePipeline
+		let device: MTLDevice?
 		let commandQueue: MTLCommandQueue?
 		var outputColorSpace: OutputColorSpace = .displayP3
-		var image: CIImage?
 		var zoomScale: CGFloat = 1.0
 		var panOffset: CGSize = .zero
 
+		private var sourceImage: CIImage?
+		private var bakedTexture: MTLTexture?
+		private var bakedCIImage: CIImage?
+		private var bakedColorSpace: OutputColorSpace?
+		private var needsRebake = false
+
 		init(pipeline: ImagePipeline) {
 			self.pipeline = pipeline
-			commandQueue = (pipeline.device ?? MTLCreateSystemDefaultDevice())?.makeCommandQueue()
+			let dev = pipeline.device ?? MTLCreateSystemDefaultDevice()
+			device = dev
+			commandQueue = dev?.makeCommandQueue()
+		}
+
+		func update(image: CIImage?, zoomScale: CGFloat, outputColorSpace: OutputColorSpace, panOffset: CGSize) {
+			let imageChanged = image !== sourceImage
+			let spaceChanged = outputColorSpace != bakedColorSpace
+			if imageChanged || spaceChanged {
+				sourceImage = image
+				bakedColorSpace = outputColorSpace
+				needsRebake = true
+				if image == nil {
+					bakedTexture = nil
+					bakedCIImage = nil
+				}
+			}
+			self.zoomScale = zoomScale
+			self.outputColorSpace = outputColorSpace
+			self.panOffset = panOffset
 		}
 
 		func mtkView(_ view: MTKView, drawableSizeWillChange _: CGSize) {
@@ -72,9 +99,21 @@ struct MetalCanvasView: NSViewRepresentable {
 				encoder.endEncoding()
 			}
 
-			if let image, !image.extent.isEmpty {
+			// Bake the CoreImage filter graph ONCE per edit into a GPU MTLTexture.
+			// Subsequent zoom/pan frames blit this baked texture with zero filter re-evaluation (120 fps).
+			if needsRebake {
+				needsRebake = false
+				if let sourceImage, !sourceImage.extent.isEmpty {
+					bakeSourceImage(sourceImage, commandBuffer: commandBuffer)
+				} else {
+					bakedTexture = nil
+					bakedCIImage = nil
+				}
+			}
+
+			if let displayImage = bakedCIImage ?? sourceImage, !displayImage.extent.isEmpty {
 				let drawableSize = view.drawableSize
-				let imgExtent = image.extent
+				let imgExtent = displayImage.extent
 				let scaleX = drawableSize.width / max(1, imgExtent.width)
 				let scaleY = drawableSize.height / max(1, imgExtent.height)
 				let fitScale = min(scaleX, scaleY)
@@ -103,7 +142,7 @@ struct MetalCanvasView: NSViewRepresentable {
 						alpha: 1.0
 					)
 				).cropped(to: bounds)
-				let composited = image.transformed(by: transform).composited(over: bg)
+				let composited = displayImage.transformed(by: transform).composited(over: bg)
 
 				pipeline.context.render(
 					composited,
@@ -116,6 +155,52 @@ struct MetalCanvasView: NSViewRepresentable {
 
 			commandBuffer.present(drawable)
 			commandBuffer.commit()
+		}
+
+		private func bakeSourceImage(_ image: CIImage, commandBuffer: MTLCommandBuffer) {
+			guard let device else {
+				bakedTexture = nil
+				bakedCIImage = nil
+				return
+			}
+			let w = max(1, Int(image.extent.width.rounded()))
+			let h = max(1, Int(image.extent.height.rounded()))
+
+			// Reuse existing GPU texture if dimensions match
+			let texture: MTLTexture
+			if let existing = bakedTexture, existing.width == w, existing.height == h {
+				texture = existing
+			} else {
+				let desc = MTLTextureDescriptor.texture2DDescriptor(
+					pixelFormat: .bgra8Unorm,
+					width: w,
+					height: h,
+					mipmapped: false
+				)
+				desc.usage = [.shaderRead, .shaderWrite]
+				desc.storageMode = .private
+				guard let newTex = device.makeTexture(descriptor: desc) else {
+					bakedTexture = nil
+					bakedCIImage = nil
+					return
+				}
+				bakedTexture = newTex
+				texture = newTex
+			}
+
+			let colorSpace = pipeline.cgColorSpace(for: outputColorSpace)
+			let normalized = image.extent.origin == .zero
+				? image
+				: image.transformed(by: CGAffineTransform(translationX: -image.extent.origin.x, y: -image.extent.origin.y))
+
+			pipeline.context.render(
+				normalized,
+				to: texture,
+				commandBuffer: commandBuffer,
+				bounds: CGRect(x: 0, y: 0, width: w, height: h),
+				colorSpace: colorSpace
+			)
+			bakedCIImage = CIImage(mtlTexture: texture, options: [.colorSpace: colorSpace])
 		}
 	}
 }
