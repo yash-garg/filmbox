@@ -75,6 +75,8 @@ final class AppState {
 	var currentRenderedImage: CIImage?
 	var currentHistogram: HistogramData?
 	var isDetectingHorizon: Bool = false
+	var isAutoGrading: Bool = false
+	var autoGradeStatus: String?
 	var lookThumbnails: [LookID: CGImage] = [:]
 
 	// Export state
@@ -91,6 +93,7 @@ final class AppState {
 	private var loadTask: Task<Void, Never>?
 	private var prefetchTask: Task<Void, Never>?
 	private var histogramTask: Task<Void, Never>?
+	private var autoGradeTask: Task<Void, Never>?
 	private var estimateTask: Task<Void, Never>?
 	private var lookThumbTask: Task<Void, Never>?
 	private var exportTask: Task<Void, Never>?
@@ -152,6 +155,9 @@ final class AppState {
 		flushPendingSidecarSave()
 		openTask?.cancel()
 		refreshTask?.cancel()
+		autoGradeTask?.cancel()
+		isAutoGrading = false
+		autoGradeStatus = nil
 		folderWatcher?.stop()
 		folderWatcher = nil
 		loadTask?.cancel()
@@ -336,6 +342,91 @@ final class AppState {
 			loadSelectedPhoto(refreshLookThumbnails: false)
 			scheduleSidecarSave()
 			scheduleEstimateRefresh()
+		}
+	}
+
+	var uneditedCount: Int {
+		session.items.reduce(0) { $0 + (session.edit(for: $1.id).hasEdits ? 0 : 1) }
+	}
+
+	func autoGradeCurrentPhoto() {
+		guard !isAutoGrading, let item = session.selectedItem else { return }
+		let cache = cache
+		let pipeline = pipeline
+		isAutoGrading = true
+		autoGradeStatus = "Analyzing…"
+
+		autoGradeTask?.cancel()
+		autoGradeTask = Task { [weak self] in
+			let result: AutoGradeResult? = await Task.detached(priority: .userInitiated) {
+				guard let thumb = await cache.filmstripThumbnail(for: item, maxPixelSize: 512) else {
+					return nil
+				}
+				return AutoGrader.analyze(cgImage: thumb, context: pipeline.context)
+			}.value
+			guard !Task.isCancelled, let self else { return }
+			isAutoGrading = false
+			autoGradeStatus = nil
+			guard let result else {
+				showTransientBanner("Could not analyze photo.")
+				return
+			}
+			updateCurrentEdit(recordUndo: true, reloadRAWIfNeeded: true) { edit in
+				edit.look = .builtIn(result.look)
+				edit.lookStrength = result.lookStrength
+				edit.grain = result.grain
+				edit.light = result.light
+			}
+			showTransientBanner("\(result.sceneLabel) · Applied \(result.look.displayName)")
+		}
+	}
+
+	func autoGradeUneditedFolder() {
+		guard !isAutoGrading else { return }
+		let targets = session.items.filter { !session.edit(for: $0.id).hasEdits }
+		guard !targets.isEmpty else {
+			showTransientBanner("All photos already have edits.")
+			return
+		}
+		let cache = cache
+		let pipeline = pipeline
+		isAutoGrading = true
+		autoGradeStatus = "Auto-grading 0 / \(targets.count)…"
+
+		autoGradeTask?.cancel()
+		autoGradeTask = Task { [weak self] in
+			var graded = 0
+			for (idx, item) in targets.enumerated() {
+				if Task.isCancelled { break }
+				self?.autoGradeStatus = "Auto-grading \(idx + 1) / \(targets.count)…"
+				let result: AutoGradeResult? = await Task.detached(priority: .userInitiated) {
+					guard let thumb = await cache.filmstripThumbnail(for: item, maxPixelSize: 512) else {
+						return nil
+					}
+					return AutoGrader.analyze(cgImage: thumb, context: pipeline.context)
+				}.value
+				guard !Task.isCancelled, let self else { return }
+				if let result {
+					session.updateEdit(for: item.id, recordUndo: true) { edit in
+						edit.look = .builtIn(result.look)
+						edit.lookStrength = result.lookStrength
+						edit.grain = result.grain
+						edit.light = result.light
+					}
+					graded += 1
+					if session.selectedID == item.id {
+						loadSelectedPhoto(refreshLookThumbnails: false, prefetch: false)
+					}
+				}
+			}
+			guard let self else { return }
+			isAutoGrading = false
+			autoGradeStatus = nil
+			if graded > 0 {
+				scheduleSidecarSave()
+				scheduleEstimateRefresh()
+				showTransientBanner("Auto-graded \(graded) \(graded == 1 ? "photo" : "photos")")
+			}
 		}
 	}
 

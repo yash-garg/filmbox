@@ -11,6 +11,35 @@ struct LookInspector: View {
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: ToolboxTheme.s5) {
+			VStack(alignment: .leading, spacing: ToolboxTheme.s2) {
+				SectionLabel("Auto grade")
+				HStack(spacing: ToolboxTheme.s2) {
+					ToolboxButton(
+						title: state.isAutoGrading ? (state.autoGradeStatus ?? "Working…") : "Auto photo",
+						systemImage: "sparkles",
+						role: .secondary,
+						compact: true,
+						fullWidth: true
+					) {
+						state.autoGradeCurrentPhoto()
+					}
+					.disabled(state.isAutoGrading)
+					.help("Detect scene with Apple Vision and apply a matching film look (⇧⌘A)")
+
+					if state.uneditedCount > 0, !state.isAutoGrading {
+						ToolboxButton(
+							title: "All (\(state.uneditedCount))",
+							systemImage: "wand.and.stars",
+							role: .secondary,
+							compact: true
+						) {
+							state.autoGradeUneditedFolder()
+						}
+						.help("Auto-grade all unedited photos in this folder")
+					}
+				}
+			}
+
 			if state.session.currentEdit.look != .builtIn(.original) {
 				VStack(alignment: .leading, spacing: ToolboxTheme.s2) {
 					SectionLabel("Intensity")
