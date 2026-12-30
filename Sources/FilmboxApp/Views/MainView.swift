@@ -446,34 +446,13 @@ struct MainView: View {
 		let hasPhotos = state.folderURL != nil && !state.session.items.isEmpty
 
 		return ZStack {
-			// True center title: folder + photo stem + "2 of 14" badge (no `/` or `·` clutter)
+			// Minimal centered title: active photo name only
 			if hasPhotos {
-				let idx = (state.session.selectedIndexInVisible ?? 0) + 1
-				let total = state.session.visibleItems.count
-				let stem = state.session.selectedItem?.stem ?? ""
-
-				HStack(spacing: ToolboxTheme.s2) {
-					Text(windowTitle)
-						.font(ToolboxTheme.small)
-						.foregroundStyle(ToolboxTheme.dim)
-						.lineLimit(1)
-
-					Text(stem)
-						.font(ToolboxTheme.body)
-						.foregroundStyle(ToolboxTheme.text)
-						.lineLimit(1)
-
-					Text("\(idx) of \(total)")
-						.font(ToolboxTheme.label)
-						.foregroundStyle(ToolboxTheme.dim)
-						.padding(.horizontal, 7)
-						.frame(height: 20)
-						.background(
-							RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous)
-								.fill(ToolboxTheme.surface)
-						)
-				}
-				.allowsHitTesting(false)
+				Text(state.session.selectedItem?.stem ?? windowTitle)
+					.font(ToolboxTheme.body)
+					.foregroundStyle(ToolboxTheme.text)
+					.lineLimit(1)
+					.allowsHitTesting(false)
 			} else {
 				Text("Filmbox")
 					.font(ToolboxTheme.body)
