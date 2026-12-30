@@ -18,6 +18,7 @@ public actor ThumbnailCache {
 		let itemID: String
 		let maxLongEdge: Int
 		let rawFlat: Bool
+		let hdrEnabled: Bool
 		let rawExposureBucket: Int
 		let rawWarmthBucket: Int
 		let rawTintBucket: Int
@@ -60,6 +61,7 @@ public actor ThumbnailCache {
 			itemID: item.id,
 			maxLongEdge: maxLongEdge,
 			rawFlat: item.isRAW ? edit.rawFlat : false,
+			hdrEnabled: edit.hdrEnabled,
 			rawExposureBucket: item.isRAW ? Int((edit.light.exposure * 100).rounded()) : 0,
 			rawWarmthBucket: item.isRAW ? Int((edit.light.warmth * 10).rounded()) : 0,
 			rawTintBucket: item.isRAW ? Int((edit.light.tint * 10).rounded()) : 0

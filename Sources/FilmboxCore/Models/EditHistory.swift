@@ -73,6 +73,9 @@ public enum EditDiffDescriber {
 		if before.rawFlat != after.rawFlat {
 			return after.rawFlat ? "RAW → Flat" : "RAW → Standard"
 		}
+		if before.hdrEnabled != after.hdrEnabled {
+			return after.hdrEnabled ? "HDR → On" : "HDR → Off"
+		}
 		if before.colorSpace != after.colorSpace {
 			return "Color → \(after.colorSpace.displayName)"
 		}

@@ -10,6 +10,7 @@ struct MetalCanvasView: NSViewRepresentable {
 	let pipeline: ImagePipeline
 	let zoomScale: CGFloat
 	var colorSpace: OutputColorSpace = .displayP3
+	var hdrEnabled: Bool = false
 	var panOffset: CGSize = .zero
 
 	func makeCoordinator() -> Coordinator {
@@ -22,7 +23,7 @@ struct MetalCanvasView: NSViewRepresentable {
 		mtkView.enableSetNeedsDisplay = true
 		mtkView.isPaused = true
 		mtkView.framebufferOnly = false
-		mtkView.colorPixelFormat = .bgra8Unorm
+		mtkView.colorPixelFormat = .rgba16Float
 		mtkView.clearColor = MTLClearColor(
 			red: 0x0F / 255.0,
 			green: 0x0E / 255.0,
@@ -30,6 +31,9 @@ struct MetalCanvasView: NSViewRepresentable {
 			alpha: 1.0
 		)
 		mtkView.layer?.backgroundColor = ToolboxTheme.bgNSColor.cgColor
+		if let metalLayer = mtkView.layer as? CAMetalLayer {
+			metalLayer.wantsExtendedDynamicRangeContent = hdrEnabled
+		}
 		return mtkView
 	}
 
@@ -38,9 +42,15 @@ struct MetalCanvasView: NSViewRepresentable {
 			image: image,
 			zoomScale: zoomScale,
 			outputColorSpace: colorSpace,
+			hdrEnabled: hdrEnabled,
 			panOffset: panOffset
 		)
-		nsView.colorspace = pipeline.cgColorSpace(for: colorSpace)
+		if let metalLayer = nsView.layer as? CAMetalLayer {
+			metalLayer.wantsExtendedDynamicRangeContent = hdrEnabled
+		}
+		nsView.colorspace = hdrEnabled
+			? pipeline.extendedLinearDisplayP3ColorSpace
+			: pipeline.cgColorSpace(for: colorSpace)
 		nsView.setNeedsDisplay(nsView.bounds)
 	}
 
@@ -49,6 +59,7 @@ struct MetalCanvasView: NSViewRepresentable {
 		let device: MTLDevice?
 		let commandQueue: MTLCommandQueue?
 		var outputColorSpace: OutputColorSpace = .displayP3
+		var hdrEnabled: Bool = false
 		var zoomScale: CGFloat = 1.0
 		var panOffset: CGSize = .zero
 
@@ -56,6 +67,7 @@ struct MetalCanvasView: NSViewRepresentable {
 		private var bakedTexture: MTLTexture?
 		private var bakedCIImage: CIImage?
 		private var bakedColorSpace: OutputColorSpace?
+		private var bakedHDR: Bool?
 		private var needsRebake = false
 
 		init(pipeline: ImagePipeline) {
@@ -65,12 +77,13 @@ struct MetalCanvasView: NSViewRepresentable {
 			commandQueue = dev?.makeCommandQueue()
 		}
 
-		func update(image: CIImage?, zoomScale: CGFloat, outputColorSpace: OutputColorSpace, panOffset: CGSize) {
+		func update(image: CIImage?, zoomScale: CGFloat, outputColorSpace: OutputColorSpace, hdrEnabled: Bool, panOffset: CGSize) {
 			let imageChanged = image !== sourceImage
-			let spaceChanged = outputColorSpace != bakedColorSpace
+			let spaceChanged = outputColorSpace != bakedColorSpace || hdrEnabled != bakedHDR
 			if imageChanged || spaceChanged {
 				sourceImage = image
 				bakedColorSpace = outputColorSpace
+				bakedHDR = hdrEnabled
 				needsRebake = true
 				if image == nil {
 					bakedTexture = nil
@@ -79,6 +92,7 @@ struct MetalCanvasView: NSViewRepresentable {
 			}
 			self.zoomScale = zoomScale
 			self.outputColorSpace = outputColorSpace
+			self.hdrEnabled = hdrEnabled
 			self.panOffset = panOffset
 		}
 
@@ -144,12 +158,15 @@ struct MetalCanvasView: NSViewRepresentable {
 				).cropped(to: bounds)
 				let composited = displayImage.transformed(by: transform).composited(over: bg)
 
+				let renderSpace = hdrEnabled
+					? pipeline.extendedLinearDisplayP3ColorSpace
+					: pipeline.cgColorSpace(for: outputColorSpace)
 				pipeline.context.render(
 					composited,
 					to: drawable.texture,
 					commandBuffer: commandBuffer,
 					bounds: bounds,
-					colorSpace: pipeline.cgColorSpace(for: outputColorSpace)
+					colorSpace: renderSpace
 				)
 			}
 
@@ -165,14 +182,19 @@ struct MetalCanvasView: NSViewRepresentable {
 			}
 			let w = max(1, Int(image.extent.width.rounded()))
 			let h = max(1, Int(image.extent.height.rounded()))
+			let pixelFormat: MTLPixelFormat = hdrEnabled ? .rgba16Float : .bgra8Unorm
 
-			// Reuse existing GPU texture if dimensions match
+			// Reuse existing GPU texture if dimensions and format match
 			let texture: MTLTexture
-			if let existing = bakedTexture, existing.width == w, existing.height == h {
+			if let existing = bakedTexture,
+			   existing.width == w,
+			   existing.height == h,
+			   existing.pixelFormat == pixelFormat
+			{
 				texture = existing
 			} else {
 				let desc = MTLTextureDescriptor.texture2DDescriptor(
-					pixelFormat: .bgra8Unorm,
+					pixelFormat: pixelFormat,
 					width: w,
 					height: h,
 					mipmapped: false
@@ -188,7 +210,9 @@ struct MetalCanvasView: NSViewRepresentable {
 				texture = newTex
 			}
 
-			let colorSpace = pipeline.cgColorSpace(for: outputColorSpace)
+			let colorSpace = hdrEnabled
+				? pipeline.extendedLinearDisplayP3ColorSpace
+				: pipeline.cgColorSpace(for: outputColorSpace)
 			let normalized = image.extent.origin == .zero
 				? image
 				: image.transformed(by: CGAffineTransform(translationX: -image.extent.origin.x, y: -image.extent.origin.y))

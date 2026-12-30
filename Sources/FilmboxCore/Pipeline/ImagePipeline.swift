@@ -18,6 +18,7 @@ public final class ImagePipeline: @unchecked Sendable {
 	public let context: CIContext
 	private let srgbColorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
 	private let displayP3ColorSpace = CGColorSpace(name: CGColorSpace.displayP3)!
+	public let extendedLinearDisplayP3ColorSpace = CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!
 	private let lock = NSLock()
 	private var customCubeCache: [String: ColorCube] = [:]
 
@@ -65,6 +66,9 @@ public final class ImagePipeline: @unchecked Sendable {
 					rawFilter.boostAmount = 0.0
 					rawFilter.boostShadowAmount = 0.0
 				}
+				if edit.hdrEnabled {
+					rawFilter.extendedDynamicRangeAmount = 1.0
+				}
 				if abs(edit.light.warmth) > 0.01 {
 					let baseTemp = rawFilter.neutralTemperature
 					rawFilter.neutralTemperature = max(2000, min(50000, baseTemp + Float(edit.light.warmth * 28.0)))
@@ -77,12 +81,12 @@ public final class ImagePipeline: @unchecked Sendable {
 					return (output, true)
 				}
 			}
-			guard let fallback = loadRasterImage(url: item.sourceURL, maxLongEdge: maxLongEdge) else {
+			guard let fallback = loadRasterImage(url: item.sourceURL, maxLongEdge: maxLongEdge, hdrEnabled: edit.hdrEnabled) else {
 				return nil
 			}
 			return (fallback, false)
 		} else {
-			guard let raster = loadRasterImage(url: item.sourceURL, maxLongEdge: maxLongEdge) else {
+			guard let raster = loadRasterImage(url: item.sourceURL, maxLongEdge: maxLongEdge, hdrEnabled: edit.hdrEnabled) else {
 				return nil
 			}
 			return (raster, false)
@@ -93,8 +97,12 @@ public final class ImagePipeline: @unchecked Sendable {
 		loadBaseImageWithStatus(for: item, edit: edit, maxLongEdge: maxLongEdge)?.image
 	}
 
-	private func loadRasterImage(url: URL, maxLongEdge: Int?) -> CIImage? {
-		guard var image = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) else {
+	private func loadRasterImage(url: URL, maxLongEdge: Int?, hdrEnabled: Bool = false) -> CIImage? {
+		var opts: [CIImageOption: Any] = [.applyOrientationProperty: true]
+		if hdrEnabled {
+			opts[.expandToHDR] = true
+		}
+		guard var image = CIImage(contentsOf: url, options: opts) else {
 			return nil
 		}
 		if let maxLongEdge {
@@ -224,19 +232,40 @@ public final class ImagePipeline: @unchecked Sendable {
 			if let out = f.outputImage { image = out }
 		}
 
-		// 2. 3D LUT (Look) + Strength blend
+		// 2. 3D LUT (Look) + Strength blend (preserving HDR highlight headroom > 1.0 when HDR is enabled)
 		if edit.lookStrength > 0.001, let cube = resolveCube(for: edit.look) {
+			let preLUT = image
 			let lutFilter = CIFilter.colorCubeWithColorSpace()
 			lutFilter.inputImage = image
 			lutFilter.cubeDimension = Float(cube.dimension)
 			lutFilter.cubeData = cube.rgbaFloatData
 			lutFilter.colorSpace = srgbColorSpace
-			if let graded = lutFilter.outputImage {
+			if var graded = lutFilter.outputImage {
+				if edit.hdrEnabled {
+					// Extract >1.0 specular HDR headroom: max(0, preLUT - 1.0) and add back over LUT output
+					let shiftDown = CIFilter.colorMatrix()
+					shiftDown.inputImage = preLUT
+					shiftDown.biasVector = CIVector(x: -1, y: -1, z: -1, w: 0)
+					if let shifted = shiftDown.outputImage {
+						let clampPos = CIFilter.colorClamp()
+						clampPos.inputImage = shifted
+						clampPos.minComponents = CIVector(x: 0, y: 0, z: 0, w: 0)
+						clampPos.maxComponents = CIVector(x: 16, y: 16, z: 16, w: 1)
+						if let headroom = clampPos.outputImage {
+							let add = CIFilter.additionCompositing()
+							add.inputImage = headroom
+							add.backgroundImage = graded
+							if let combined = add.outputImage?.cropped(to: preLUT.extent) {
+								graded = combined
+							}
+						}
+					}
+				}
 				if edit.lookStrength >= 0.999 {
 					image = graded
 				} else {
 					let blend = CIFilter.dissolveTransition()
-					blend.inputImage = image
+					blend.inputImage = preLUT
 					blend.targetImage = graded
 					blend.time = Float(min(max(edit.lookStrength, 0), 1))
 					if let out = blend.outputImage { image = out }
@@ -368,21 +397,6 @@ public final class ImagePipeline: @unchecked Sendable {
 			}
 		}
 
-		let outputSpace = cgColorSpace(for: edit.colorSpace)
-		guard let cgImage = context.createCGImage(rendered, from: rendered.extent, format: .RGBA8, colorSpace: outputSpace) else {
-			throw ImagePipelineError.failedToRenderCGImage
-		}
-
-		var metadata = sanitizedMetadata(
-			from: item.sourceURL,
-			outputWidth: cgImage.width,
-			outputHeight: cgImage.height,
-			removeLocation: settings.removeLocation
-		)
-		if settings.format.supportsQuality {
-			metadata[kCGImageDestinationLossyCompressionQuality] = settings.quality.compressionFactor
-		}
-
 		let finalURL = Self.uniqueDestinationURL(
 			directory: directory,
 			stem: item.stem,
@@ -390,6 +404,54 @@ public final class ImagePipeline: @unchecked Sendable {
 		)
 		let tempURL = directory.appendingPathComponent(".\(UUID().uuidString).tmp.\(settings.format.fileExtension)")
 		defer { try? FileManager.default.removeItem(at: tempURL) }
+
+		let outputSpace = cgColorSpace(for: edit.colorSpace)
+		let metadata = sanitizedMetadata(
+			from: item.sourceURL,
+			outputWidth: max(1, Int(rendered.extent.width.rounded())),
+			outputHeight: max(1, Int(rendered.extent.height.rounded())),
+			removeLocation: settings.removeLocation
+		)
+
+		// HDR Gain-Map export for JPEG & HEIF when HDR is enabled
+		if edit.hdrEnabled, settings.format == .jpeg || settings.format == .heif {
+			var sdrEdit = edit
+			sdrEdit.hdrEnabled = false
+			let sdrBase = loadBaseImageWithStatus(for: item, edit: sdrEdit, maxLongEdge: nil)
+			var sdrRendered = sdrBase.map { render(baseImage: $0.image, isRAW: $0.decodedAsRAW, edit: sdrEdit, applyCrop: true) } ?? rendered
+			if let maxEdge = settings.maxLongEdge {
+				let longEdge = max(sdrRendered.extent.width, sdrRendered.extent.height)
+				if longEdge > CGFloat(maxEdge), longEdge > 0 {
+					let scale = CGFloat(maxEdge) / longEdge
+					let lanczos = CIFilter.lanczosScaleTransform()
+					lanczos.inputImage = sdrRendered
+					lanczos.scale = Float(scale)
+					lanczos.aspectRatio = 1.0
+					if let scaled = lanczos.outputImage { sdrRendered = scaled }
+				}
+			}
+			let taggedSDR = sdrRendered.settingProperties(metadata as [AnyHashable: Any])
+			let repOpts: [CIImageRepresentationOption: Any] = [
+				.hdrImage: rendered,
+				CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): settings.quality.compressionFactor,
+			]
+			if settings.format == .jpeg {
+				try context.writeJPEGRepresentation(of: taggedSDR, to: tempURL, colorSpace: outputSpace, options: repOpts)
+			} else {
+				try context.writeHEIFRepresentation(of: taggedSDR, to: tempURL, format: .RGBA8, colorSpace: outputSpace, options: repOpts)
+			}
+			try FileManager.default.moveItem(at: tempURL, to: finalURL)
+			return finalURL
+		}
+
+		guard let cgImage = context.createCGImage(rendered, from: rendered.extent, format: .RGBA8, colorSpace: outputSpace) else {
+			throw ImagePipelineError.failedToRenderCGImage
+		}
+
+		var finalMeta = metadata
+		if settings.format.supportsQuality {
+			finalMeta[kCGImageDestinationLossyCompressionQuality] = settings.quality.compressionFactor
+		}
 
 		guard let destination = CGImageDestinationCreateWithURL(
 			tempURL as CFURL,
@@ -400,7 +462,7 @@ public final class ImagePipeline: @unchecked Sendable {
 			throw ImagePipelineError.failedToCreateDestination(finalURL)
 		}
 
-		CGImageDestinationAddImage(destination, cgImage, metadata as CFDictionary)
+		CGImageDestinationAddImage(destination, cgImage, finalMeta as CFDictionary)
 		guard CGImageDestinationFinalize(destination) else {
 			throw ImagePipelineError.failedToFinalizeExport(finalURL)
 		}

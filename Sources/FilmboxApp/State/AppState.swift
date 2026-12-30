@@ -304,14 +304,15 @@ final class AppState {
 		let after = session.edit(for: id)
 		guard after != before else { return }
 
-		let needsRAWReload = reloadRAWIfNeeded
-			&& (session.selectedItem?.isRAW == true)
-			&& (before.rawFlat != after.rawFlat
-				|| before.light.exposure != after.light.exposure
-				|| before.light.warmth != after.light.warmth
-				|| before.light.tint != after.light.tint)
+		let needsBaseReload = (before.hdrEnabled != after.hdrEnabled)
+			|| (reloadRAWIfNeeded
+				&& (session.selectedItem?.isRAW == true)
+				&& (before.rawFlat != after.rawFlat
+					|| before.light.exposure != after.light.exposure
+					|| before.light.warmth != after.light.warmth
+					|| before.light.tint != after.light.tint))
 
-		if needsRAWReload {
+		if needsBaseReload {
 			if dragUndoSnapshot != nil {
 				// During active drag: fast GPU delta preview on existing base, full CIRAWFilter decode on drag end
 				pendingRAWReloadAfterDrag = true

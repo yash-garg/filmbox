@@ -41,6 +41,34 @@ struct LightInspector: View {
 					label: { $0.displayName },
 					compact: true
 				)
+
+				HStack(alignment: .center, spacing: ToolboxTheme.s3) {
+					VStack(alignment: .leading, spacing: 2) {
+						Text("HDR (XDR)")
+							.font(ToolboxTheme.small.weight(.semibold))
+							.foregroundStyle(ToolboxTheme.text)
+						Text("EDR preview & gain-map export")
+							.font(ToolboxTheme.label)
+							.foregroundStyle(ToolboxTheme.faint)
+					}
+					Spacer()
+					ToolboxSwitch(
+						isOn: Binding(
+							get: { state.session.currentEdit.hdrEnabled },
+							set: { enabled in
+								state.updateCurrentEdit(recordUndo: true, reloadRAWIfNeeded: true) {
+									$0.hdrEnabled = enabled
+								}
+							}
+						)
+					)
+				}
+				.padding(.horizontal, ToolboxTheme.s3)
+				.padding(.vertical, 8)
+				.background(
+					RoundedRectangle(cornerRadius: ToolboxTheme.rM, style: .continuous)
+						.fill(ToolboxTheme.surface)
+				)
 			}
 
 			// White Balance

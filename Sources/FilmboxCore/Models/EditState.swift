@@ -450,6 +450,7 @@ public struct PhotoEdit: Equatable, Codable, Sendable {
 	public var crop: CropSettings
 	public var spots: [SpotHeal]
 	public var rawFlat: Bool
+	public var hdrEnabled: Bool
 	public var colorSpace: OutputColorSpace
 	public var kept: Bool
 
@@ -463,6 +464,7 @@ public struct PhotoEdit: Equatable, Codable, Sendable {
 		crop: CropSettings = .identity,
 		spots: [SpotHeal] = [],
 		rawFlat: Bool = false,
+		hdrEnabled: Bool = false,
 		colorSpace: OutputColorSpace = .displayP3,
 		kept: Bool = false
 	) {
@@ -473,6 +475,7 @@ public struct PhotoEdit: Equatable, Codable, Sendable {
 		self.crop = crop
 		self.spots = spots
 		self.rawFlat = rawFlat
+		self.hdrEnabled = hdrEnabled
 		self.colorSpace = colorSpace
 		self.kept = kept
 	}
@@ -486,6 +489,7 @@ public struct PhotoEdit: Equatable, Codable, Sendable {
 		crop = try container.decodeIfPresent(CropSettings.self, forKey: .crop) ?? .identity
 		spots = try container.decodeIfPresent([SpotHeal].self, forKey: .spots) ?? []
 		rawFlat = try container.decodeIfPresent(Bool.self, forKey: .rawFlat) ?? false
+		hdrEnabled = try container.decodeIfPresent(Bool.self, forKey: .hdrEnabled) ?? false
 		colorSpace = try container.decodeIfPresent(OutputColorSpace.self, forKey: .colorSpace) ?? .displayP3
 		kept = try container.decodeIfPresent(Bool.self, forKey: .kept) ?? false
 	}
@@ -497,5 +501,6 @@ public struct PhotoEdit: Equatable, Codable, Sendable {
 			|| !crop.isIdentity
 			|| !spots.isEmpty
 			|| rawFlat
+			|| hdrEnabled
 	}
 }

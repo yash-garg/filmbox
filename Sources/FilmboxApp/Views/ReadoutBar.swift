@@ -22,6 +22,17 @@ struct ReadoutBar: View {
 						.foregroundStyle(ToolboxTheme.faint)
 					Text(edit.look.displayName)
 						.foregroundStyle(ToolboxTheme.text)
+					if edit.hdrEnabled {
+						Text("HDR")
+							.font(ToolboxTheme.label)
+							.foregroundStyle(ToolboxTheme.ink)
+							.padding(.horizontal, 6)
+							.frame(height: 18)
+							.background(
+								RoundedRectangle(cornerRadius: 4, style: .continuous)
+									.fill(ToolboxTheme.paper)
+							)
+					}
 				}
 				.font(ToolboxTheme.monoSmall)
 

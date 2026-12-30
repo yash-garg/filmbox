@@ -171,6 +171,7 @@ struct MainView: View {
 				pipeline: state.pipeline,
 				zoomScale: state.zoomScale,
 				colorSpace: state.session.currentEdit.colorSpace,
+				hdrEnabled: state.session.currentEdit.hdrEnabled,
 				panOffset: panOffset
 			)
 			.padding(ToolboxTheme.s4)
