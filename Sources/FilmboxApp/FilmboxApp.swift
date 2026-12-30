@@ -94,13 +94,13 @@ struct FilmboxApp: App {
 				Button("Previous Photo") {
 					appState.selectPrevious()
 				}
-				.keyboardShortcut(.leftArrow, modifiers: [])
+				.keyboardShortcut(.upArrow, modifiers: [])
 				.disabled(appState.session.visibleItems.isEmpty || appState.showExportSheet)
 
 				Button("Next Photo") {
 					appState.selectNext()
 				}
-				.keyboardShortcut(.rightArrow, modifiers: [])
+				.keyboardShortcut(.downArrow, modifiers: [])
 				.disabled(appState.session.visibleItems.isEmpty || appState.showExportSheet)
 
 				Divider()
