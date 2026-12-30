@@ -57,6 +57,18 @@ struct CropInspector: View {
 					onDragStart: { state.beginInteractiveEdit() },
 					onDragEnd: { state.endInteractiveEdit() }
 				)
+
+				ToolboxButton(
+					title: state.isDetectingHorizon ? "Detecting horizon…" : "Auto straighten",
+					systemImage: "level",
+					role: .secondary,
+					compact: true,
+					fullWidth: true
+				) {
+					state.autoStraightenHorizon()
+				}
+				.disabled(state.isDetectingHorizon)
+				.help("Detect horizon automatically using Apple Vision")
 			}
 
 			VStack(alignment: .leading, spacing: ToolboxTheme.s2) {

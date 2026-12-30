@@ -73,6 +73,8 @@ final class AppState {
 	var currentOriginalBaseImage: CIImage?
 	var currentBaseRAWLight: (exposure: Double, warmth: Double, tint: Double)?
 	var currentRenderedImage: CIImage?
+	var currentHistogram: HistogramData?
+	var isDetectingHorizon: Bool = false
 	var lookThumbnails: [LookID: CGImage] = [:]
 
 	// Export state
@@ -88,6 +90,7 @@ final class AppState {
 	private var saveTask: Task<Void, Never>?
 	private var loadTask: Task<Void, Never>?
 	private var prefetchTask: Task<Void, Never>?
+	private var histogramTask: Task<Void, Never>?
 	private var estimateTask: Task<Void, Never>?
 	private var lookThumbTask: Task<Void, Never>?
 	private var exportTask: Task<Void, Never>?
@@ -359,6 +362,30 @@ final class AppState {
 		}
 	}
 
+	func autoStraightenHorizon() {
+		guard !isDetectingHorizon, let base = currentBaseImage, let item = session.selectedItem else { return }
+		// Render without straighten so Vision measures the true un-straightened horizon
+		var editNoStraighten = session.edit(for: item.id)
+		editNoStraighten.crop.straightenDegrees = 0
+		let imageForVision = pipeline.render(baseImage: base, isRAW: currentDecodedAsRAW, edit: editNoStraighten, applyCrop: false)
+		let box = WorkingImageResult(image: imageForVision, decodedAsRAW: false)
+		let pipeline = pipeline
+		isDetectingHorizon = true
+
+		Task { [weak self] in
+			let detected = await Task.detached(priority: .userInitiated) {
+				ImageAnalyzer.detectHorizonAngleDegrees(from: box.image, context: pipeline.context)
+			}.value
+			guard let self else { return }
+			isDetectingHorizon = false
+			if let angle = detected {
+				updateCurrentEdit(recordUndo: true) { $0.crop.straightenDegrees = angle }
+			} else {
+				errorBanner = "No clear horizon detected on this photo."
+			}
+		}
+	}
+
 	func rotateCCW() {
 		updateCurrentEdit(recordUndo: true) { edit in
 			edit.crop.quarterTurnsCCW = (edit.crop.quarterTurnsCCW + 1) % 4
@@ -521,6 +548,28 @@ final class AppState {
 			} else {
 				currentRenderedImage = pipeline.render(baseImage: base, isRAW: item.isRAW, edit: edit, applyCrop: applyCrop)
 			}
+		}
+		if activeTab == .light {
+			scheduleHistogramRefresh()
+		}
+	}
+
+	func scheduleHistogramRefresh() {
+		histogramTask?.cancel()
+		guard let rendered = currentRenderedImage else {
+			currentHistogram = nil
+			return
+		}
+		let box = WorkingImageResult(image: rendered, decodedAsRAW: false)
+		let pipeline = pipeline
+		histogramTask = Task { [weak self] in
+			try? await Task.sleep(for: .milliseconds(60))
+			guard !Task.isCancelled else { return }
+			let hist = await Task.detached(priority: .utility) {
+				ImageAnalyzer.computeHistogram(from: box.image, context: pipeline.context)
+			}.value
+			guard !Task.isCancelled, let self else { return }
+			currentHistogram = hist
 		}
 	}
 
