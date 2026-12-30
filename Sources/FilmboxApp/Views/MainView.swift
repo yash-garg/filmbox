@@ -291,6 +291,12 @@ struct MainView: View {
 			hudIconButton("rotate.left", help: "Rotate 90°") {
 				state.rotateCCW()
 			}
+
+			hudDivider
+
+			hudIconButton("doc.on.doc", help: "Copy edited photo (⌘C)") {
+				state.copyEditedPhotoToClipboard()
+			}
 		}
 		.padding(.horizontal, 6)
 		.frame(height: 36)

@@ -68,8 +68,15 @@ struct FilmboxApp: App {
 				.disabled(!appState.session.canRedo || appState.showExportSheet)
 			}
 
-			CommandGroup(after: .pasteboard) {
+			CommandGroup(replacing: .pasteboard) {
+				Button("Copy Photo") {
+					appState.copyEditedPhotoToClipboard()
+				}
+				.keyboardShortcut("c", modifiers: .command)
+				.disabled(appState.session.selectedItem == nil || appState.showExportSheet)
+
 				Divider()
+
 				Button("Copy Look") {
 					appState.copyLook()
 				}

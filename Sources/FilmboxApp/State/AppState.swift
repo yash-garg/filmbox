@@ -343,6 +343,38 @@ final class AppState {
 		session.copyLookFromSelected()
 	}
 
+	func copyEditedPhotoToClipboard() {
+		guard let item = session.selectedItem else { return }
+		let edit = session.edit(for: item.id)
+		let pipeline = pipeline
+
+		Task { [weak self] in
+			let jpegData = await Task.detached(priority: .userInitiated) {
+				pipeline.renderClipboardJPEGData(for: item, edit: edit, maxLongEdge: 2400)
+			}.value
+			guard let self else { return }
+			guard let jpegData, let nsImage = NSImage(data: jpegData) else {
+				errorBanner = "Could not copy photo to clipboard."
+				return
+			}
+			let pb = NSPasteboard.general
+			pb.clearContents()
+			pb.writeObjects([nsImage])
+			pb.setData(jpegData, forType: NSPasteboard.PasteboardType(UTType.jpeg.identifier))
+			showTransientBanner("Copied \(item.stem) to clipboard")
+		}
+	}
+
+	private func showTransientBanner(_ message: String) {
+		errorBanner = message
+		Task { [weak self] in
+			try? await Task.sleep(for: .seconds(2))
+			if self?.errorBanner == message {
+				self?.errorBanner = nil
+			}
+		}
+	}
+
 	func pasteLook() {
 		session.pasteLookToSelected()
 		loadSelectedPhoto(refreshLookThumbnails: false)

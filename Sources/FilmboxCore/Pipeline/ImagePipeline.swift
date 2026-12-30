@@ -330,6 +330,17 @@ public final class ImagePipeline: @unchecked Sendable {
 		return estimates
 	}
 
+	public func renderClipboardJPEGData(for item: PhotoItem, edit: PhotoEdit, maxLongEdge: Int = 2400) -> Data? {
+		guard let rendered = renderPreview(for: item, edit: edit, maxLongEdge: maxLongEdge, applyCrop: true) else {
+			return nil
+		}
+		let space = cgColorSpace(for: edit.colorSpace)
+		guard let cgImage = context.createCGImage(rendered, from: rendered.extent, format: .RGBA8, colorSpace: space) else {
+			return nil
+		}
+		return encodeToMemory(cgImage: cgImage, format: .jpeg, quality: .best)
+	}
+
 	public func export(
 		item: PhotoItem,
 		edit: PhotoEdit,
