@@ -97,6 +97,40 @@ public final class ImagePipeline: @unchecked Sendable {
 		loadBaseImageWithStatus(for: item, edit: edit, maxLongEdge: maxLongEdge)?.image
 	}
 
+	private func scaleToFitLongEdge(_ image: CIImage, maxLongEdge: Int) -> CIImage {
+		let extent = image.extent
+		let longEdge = max(extent.width, extent.height)
+		guard longEdge > CGFloat(maxLongEdge), longEdge > 0 else {
+			return ensureOpaqueIntegerExtent(image)
+		}
+		let normalized = extent.origin == .zero
+			? image
+			: image.transformed(by: CGAffineTransform(translationX: -extent.origin.x, y: -extent.origin.y))
+		let scale = CGFloat(maxLongEdge) / longEdge
+		let targetW = max(1, floor(extent.width * scale))
+		let targetH = max(1, floor(extent.height * scale))
+		let lanczos = CIFilter.lanczosScaleTransform()
+		lanczos.inputImage = normalized.clampedToExtent()
+		lanczos.scale = Float(scale)
+		lanczos.aspectRatio = 1.0
+		guard let scaled = lanczos.outputImage else {
+			return ensureOpaqueIntegerExtent(normalized)
+		}
+		return scaled.cropped(to: CGRect(x: 0, y: 0, width: targetW, height: targetH))
+	}
+
+	private func ensureOpaqueIntegerExtent(_ image: CIImage) -> CIImage {
+		let extent = image.extent
+		guard !extent.isEmpty else { return image }
+		let normalized = extent.origin == .zero
+			? image
+			: image.transformed(by: CGAffineTransform(translationX: -extent.origin.x, y: -extent.origin.y))
+		let w = max(1, floor(extent.width))
+		let h = max(1, floor(extent.height))
+		let rect = CGRect(x: 0, y: 0, width: w, height: h)
+		return normalized.clampedToExtent().cropped(to: rect)
+	}
+
 	private func loadRasterImage(url: URL, maxLongEdge: Int?, hdrEnabled: Bool = false) -> CIImage? {
 		var opts: [CIImageOption: Any] = [.applyOrientationProperty: true]
 		if hdrEnabled {
@@ -106,17 +140,7 @@ public final class ImagePipeline: @unchecked Sendable {
 			return nil
 		}
 		if let maxLongEdge {
-			let longEdge = max(image.extent.width, image.extent.height)
-			if longEdge > CGFloat(maxLongEdge), longEdge > 0 {
-				let scale = CGFloat(maxLongEdge) / longEdge
-				let lanczos = CIFilter.lanczosScaleTransform()
-				lanczos.inputImage = image
-				lanczos.scale = Float(scale)
-				lanczos.aspectRatio = 1.0
-				if let scaled = lanczos.outputImage {
-					image = scaled
-				}
-			}
+			image = scaleToFitLongEdge(image, maxLongEdge: maxLongEdge)
 		}
 		return image
 	}
@@ -363,8 +387,9 @@ public final class ImagePipeline: @unchecked Sendable {
 		guard let rendered = renderPreview(for: item, edit: edit, maxLongEdge: maxLongEdge, applyCrop: true) else {
 			return nil
 		}
+		let clean = ensureOpaqueIntegerExtent(rendered)
 		let space = cgColorSpace(for: edit.colorSpace)
-		guard let cgImage = context.createCGImage(rendered, from: rendered.extent, format: .RGBA8, colorSpace: space) else {
+		guard let cgImage = context.createCGImage(clean, from: clean.extent, format: .RGBA8, colorSpace: space) else {
 			return nil
 		}
 		return encodeToMemory(cgImage: cgImage, format: .jpeg, quality: .best)
@@ -384,17 +409,9 @@ public final class ImagePipeline: @unchecked Sendable {
 		var rendered = render(baseImage: loaded.image, isRAW: loaded.decodedAsRAW, edit: edit, applyCrop: true)
 
 		if let maxEdge = settings.maxLongEdge {
-			let longEdge = max(rendered.extent.width, rendered.extent.height)
-			if longEdge > CGFloat(maxEdge), longEdge > 0 {
-				let scale = CGFloat(maxEdge) / longEdge
-				let lanczos = CIFilter.lanczosScaleTransform()
-				lanczos.inputImage = rendered
-				lanczos.scale = Float(scale)
-				lanczos.aspectRatio = 1.0
-				if let scaled = lanczos.outputImage {
-					rendered = scaled
-				}
-			}
+			rendered = scaleToFitLongEdge(rendered, maxLongEdge: maxEdge)
+		} else {
+			rendered = ensureOpaqueIntegerExtent(rendered)
 		}
 
 		let finalURL = Self.uniqueDestinationURL(
@@ -408,8 +425,8 @@ public final class ImagePipeline: @unchecked Sendable {
 		let outputSpace = cgColorSpace(for: edit.colorSpace)
 		let metadata = sanitizedMetadata(
 			from: item.sourceURL,
-			outputWidth: max(1, Int(rendered.extent.width.rounded())),
-			outputHeight: max(1, Int(rendered.extent.height.rounded())),
+			outputWidth: max(1, Int(rendered.extent.width)),
+			outputHeight: max(1, Int(rendered.extent.height)),
 			removeLocation: settings.removeLocation
 		)
 
@@ -420,15 +437,9 @@ public final class ImagePipeline: @unchecked Sendable {
 			let sdrBase = loadBaseImageWithStatus(for: item, edit: sdrEdit, maxLongEdge: nil)
 			var sdrRendered = sdrBase.map { render(baseImage: $0.image, isRAW: $0.decodedAsRAW, edit: sdrEdit, applyCrop: true) } ?? rendered
 			if let maxEdge = settings.maxLongEdge {
-				let longEdge = max(sdrRendered.extent.width, sdrRendered.extent.height)
-				if longEdge > CGFloat(maxEdge), longEdge > 0 {
-					let scale = CGFloat(maxEdge) / longEdge
-					let lanczos = CIFilter.lanczosScaleTransform()
-					lanczos.inputImage = sdrRendered
-					lanczos.scale = Float(scale)
-					lanczos.aspectRatio = 1.0
-					if let scaled = lanczos.outputImage { sdrRendered = scaled }
-				}
+				sdrRendered = scaleToFitLongEdge(sdrRendered, maxLongEdge: maxEdge)
+			} else {
+				sdrRendered = ensureOpaqueIntegerExtent(sdrRendered)
 			}
 			let taggedSDR = sdrRendered.settingProperties(metadata as [AnyHashable: Any])
 			let repOpts: [CIImageRepresentationOption: Any] = [

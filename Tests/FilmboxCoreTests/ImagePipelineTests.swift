@@ -127,6 +127,42 @@ private func writeSyntheticJPEG(to url: URL, width: Int = 120, height: Int = 80,
 	#expect(centerPixel[1] > 130)
 }
 
+@Test func jpegExportDownscaledFractionalAspectHasNoWhiteBorderLine() throws {
+	let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+	let outDir = dir.appendingPathComponent("Exports")
+	try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+	defer { try? FileManager.default.removeItem(at: dir) }
+
+	// Odd dimensions that produce fractional height when scaled to 100 px long edge
+	let srcURL = dir.appendingPathComponent("DARK.jpg")
+	let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+	let ctx = try #require(CGContext(
+		data: nil, width: 301, height: 201, bitsPerComponent: 8, bytesPerRow: 0,
+		space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+	))
+	ctx.setFillColor(red: 0.08, green: 0.08, blue: 0.08, alpha: 1.0)
+	ctx.fill(CGRect(x: 0, y: 0, width: 301, height: 201))
+	let dest = try #require(CGImageDestinationCreateWithURL(srcURL as CFURL, UTType.jpeg.identifier as CFString, 1, nil))
+	try CGImageDestinationAddImage(dest, #require(ctx.makeImage()), nil)
+	CGImageDestinationFinalize(dest)
+
+	let item = PhotoItem(
+		id: "DARK", stem: "DARK", sourceURL: srcURL, pairedJPEGURL: nil,
+		isRAW: false, captureDate: nil, pixelWidth: 301, pixelHeight: 201
+	)
+	let pipeline = ImagePipeline()
+	let settings = ExportSettings(scope: .current, format: .jpeg, quality: .best, maxLongEdge: 100, removeLocation: false)
+	let outURL = try pipeline.export(item: item, edit: .default, settings: settings, toDirectory: outDir)
+
+	let outCI = try #require(CIImage(contentsOf: outURL))
+	let w = Int(outCI.extent.width)
+	let h = Int(outCI.extent.height)
+	for (x, y) in [(w / 2, 0), (w / 2, h - 1), (0, h / 2), (w - 1, h / 2)] {
+		let px = samplePixel(pipeline: pipeline, image: outCI, x: x, y: y, colorSpace: colorSpace)
+		#expect(px[0] < 60 && px[1] < 60 && px[2] < 60)
+	}
+}
+
 private func samplePixel(pipeline: ImagePipeline, image: CIImage, x: Int, y: Int, colorSpace: CGColorSpace) -> [UInt8] {
 	var pixel = [UInt8](repeating: 0, count: 4)
 	pipeline.context.render(
