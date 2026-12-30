@@ -43,16 +43,24 @@ jobs:
 
       - name: Update Nightly Release (on main)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: nightly
-          name: Nightly Build
-          prerelease: true
-          make_latest: false
-          body: "Automated build from the latest commit on `main` (`${{ github.sha }}`)."
-          files: |
-            build/*.dmg
-            build/SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f nightly "${{ github.sha }}"
+          git push -f origin nightly
+
+          NOTES="Automated rolling build from \`main\` (\`${{ github.sha }}\`)."
+          if gh release view nightly >/dev/null 2>&1; then
+            gh release edit nightly --title "Nightly Build" --notes "$NOTES" --prerelease
+            gh release upload nightly build/*.dmg build/SHA256SUMS.txt --clobber
+          else
+            gh release create nightly build/*.dmg build/SHA256SUMS.txt \
+              --title "Nightly Build" \
+              --notes "$NOTES" \
+              --prerelease
+          fi
 
       - name: Create GitHub Release (on tags)
         if: startsWith(github.ref, 'refs/tags/v')
