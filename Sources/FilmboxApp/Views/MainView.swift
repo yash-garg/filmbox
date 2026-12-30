@@ -4,6 +4,9 @@ import SwiftUI
 
 struct MainView: View {
 	@Bindable var state: AppState
+	@AppStorage("Filmbox.inspectorWidth") private var inspectorWidth: Double = 320
+	@State private var dragStartInspectorWidth: Double?
+	@State private var isHoveringDivider = false
 	@State private var isDropTargeted = false
 	@State private var panOffset: CGSize = .zero
 	@State private var dragStartPan: CGSize = .zero
@@ -98,13 +101,44 @@ struct MainView: View {
 			}
 			.frame(maxWidth: .infinity, maxHeight: .infinity)
 
-			Rectangle()
-				.fill(ToolboxTheme.line)
-				.frame(width: 1)
+			// Resizable hairline divider between canvas and inspector
+			ZStack {
+				Rectangle()
+					.fill(isHoveringDivider ? ToolboxTheme.dim : ToolboxTheme.line)
+					.frame(width: isHoveringDivider ? 2 : 1)
+			}
+			.frame(width: 8)
+			.frame(maxHeight: .infinity)
+			.contentShape(Rectangle())
+			.onHover { hovering in
+				isHoveringDivider = hovering
+				if hovering {
+					NSCursor.resizeLeftRight.push()
+				} else {
+					NSCursor.pop()
+				}
+			}
+			.gesture(
+				DragGesture(minimumDistance: 0, coordinateSpace: .global)
+					.onChanged { value in
+						if dragStartInspectorWidth == nil {
+							dragStartInspectorWidth = inspectorWidth
+						}
+						let base = dragStartInspectorWidth ?? inspectorWidth
+						inspectorWidth = min(max(base - Double(value.translation.width), 280), 480)
+					}
+					.onEnded { _ in
+						dragStartInspectorWidth = nil
+					}
+			)
+			.onTapGesture(count: 2) {
+				inspectorWidth = 320
+			}
+			.help("Drag to resize sidebar (double-click to reset)")
 
-			// Right inspector panel (320 px)
+			// Right inspector panel (resizable 280...480 px)
 			inspectorSidebar
-				.frame(width: 320)
+				.frame(width: CGFloat(inspectorWidth))
 				.frame(maxHeight: .infinity)
 				.background(ToolboxTheme.bg)
 		}
