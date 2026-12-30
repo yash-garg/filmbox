@@ -304,10 +304,10 @@ struct MainView: View {
 		}()
 
 		return HStack(spacing: ToolboxTheme.s1) {
-			hudIconButton("chevron.left", help: "Previous photo (←)", disabled: !canPrev) {
+			hudIconButton("chevron.left", help: "Previous photo (↑)", disabled: !canPrev) {
 				state.selectPrevious()
 			}
-			hudIconButton("chevron.right", help: "Next photo (→)", disabled: !canNext) {
+			hudIconButton("chevron.right", help: "Next photo (↓)", disabled: !canNext) {
 				state.selectNext()
 			}
 
