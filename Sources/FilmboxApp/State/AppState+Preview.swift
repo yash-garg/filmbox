@@ -30,7 +30,7 @@ extension AppState {
 		setShowOriginal(!showOriginal)
 	}
 
-	// MARK: - Working Image Load & Render
+	// MARK: - Working Image Load & Instant Embedded First-Paint
 
 	func loadSelectedPhoto(refreshLookThumbnails shouldRefreshThumbs: Bool = true, prefetch shouldPrefetch: Bool = true) {
 		loadTask?.cancel()
@@ -47,30 +47,64 @@ extension AppState {
 
 		loadTask = Task { [weak self] in
 			guard let self else { return }
+
+			// Fast path: if already cached in memory, show immediately with zero flash
+			if let cached = await cache.cachedWorkingImage(for: item, edit: edit, maxLongEdge: 2048) {
+				guard !Task.isCancelled else { return }
+				applyLoadedWorkingImage(cached, for: item, edit: edit, shouldRefreshThumbs: shouldRefreshThumbs, shouldPrefetch: shouldPrefetch)
+				return
+			}
+
+			// Instant first-paint for uncached RAWs: display embedded JPEG preview (~4 ms)
+			// while 16-bit CIRAWFilter demosaics in the background.
+			if item.isRAW, let fastPreview = await cache.fastPreviewImage(for: item, maxPixelSize: 1600) {
+				guard !Task.isCancelled else { return }
+				currentBaseImage = fastPreview.image
+				currentDecodedAsRAW = false
+				currentBaseRAWLight = nil
+				currentOriginalBaseImage = fastPreview.image
+				rerenderCurrentFromBase()
+			}
+
+			// Full 16-bit CIRAWFilter / working-res decode off-actor
 			let loaded = await cache.workingImageWithStatus(for: item, edit: edit, maxLongEdge: 2048)
 			guard !Task.isCancelled else { return }
-			currentBaseImage = loaded?.image
-			currentDecodedAsRAW = loaded?.decodedAsRAW ?? false
-			if currentDecodedAsRAW {
-				currentBaseRAWLight = (edit.light.exposure, edit.light.warmth, edit.light.tint)
-				if !edit.rawFlat, edit.light.exposure == 0, edit.light.warmth == 0, edit.light.tint == 0 {
-					currentOriginalBaseImage = loaded?.image
-				} else {
-					currentOriginalBaseImage = nil
-				}
-			} else {
-				currentBaseRAWLight = nil
+			applyLoadedWorkingImage(loaded, for: item, edit: edit, shouldRefreshThumbs: shouldRefreshThumbs, shouldPrefetch: shouldPrefetch)
+		}
+	}
+
+	private func applyLoadedWorkingImage(
+		_ loaded: WorkingImageResult?,
+		for item: PhotoItem,
+		edit: PhotoEdit,
+		shouldRefreshThumbs: Bool,
+		shouldPrefetch: Bool
+	) {
+		currentBaseImage = loaded?.image
+		currentDecodedAsRAW = loaded?.decodedAsRAW ?? false
+		if currentDecodedAsRAW {
+			currentBaseRAWLight = (edit.light.exposure, edit.light.warmth, edit.light.tint)
+			if !edit.rawFlat, edit.light.exposure == 0, edit.light.warmth == 0, edit.light.tint == 0 {
 				currentOriginalBaseImage = loaded?.image
+			} else {
+				currentOriginalBaseImage = nil
 			}
-			isLoadingWorkingImage = false
-			rerenderCurrentFromBase()
-			if shouldRefreshThumbs {
+		} else {
+			currentBaseRAWLight = nil
+			currentOriginalBaseImage = loaded?.image
+		}
+		isLoadingWorkingImage = false
+		rerenderCurrentFromBase()
+		if shouldRefreshThumbs {
+			if activeTab == .look {
 				refreshLookThumbnails()
+			} else {
+				lookThumbnailsPhotoID = nil
 			}
-			scheduleEstimateRefresh()
-			if shouldPrefetch {
-				prefetchNeighbors(around: item.id)
-			}
+		}
+		scheduleEstimateRefresh()
+		if shouldPrefetch {
+			prefetchNeighbors(around: item.id)
 		}
 	}
 
@@ -85,7 +119,7 @@ extension AppState {
 			currentRenderedImage = pipeline.render(baseImage: origBase, isRAW: false, edit: .default, applyCrop: applyCrop)
 		} else {
 			var edit = session.edit(for: item.id)
-			if item.isRAW, let baked = currentBaseRAWLight {
+			if currentDecodedAsRAW, let baked = currentBaseRAWLight {
 				let dExp = edit.light.exposure - baked.exposure
 				let dWarmth = edit.light.warmth - baked.warmth
 				let dTint = edit.light.tint - baked.tint
@@ -98,7 +132,7 @@ extension AppState {
 					currentRenderedImage = pipeline.render(baseImage: base, isRAW: true, edit: edit, applyCrop: applyCrop)
 				}
 			} else {
-				currentRenderedImage = pipeline.render(baseImage: base, isRAW: item.isRAW, edit: edit, applyCrop: applyCrop)
+				currentRenderedImage = pipeline.render(baseImage: base, isRAW: false, edit: edit, applyCrop: applyCrop)
 			}
 		}
 		if activeTab == .look {
@@ -106,7 +140,7 @@ extension AppState {
 		}
 	}
 
-	// MARK: - Histogram, Prefetch & Look Thumbnails
+	// MARK: - Histogram, Prefetch & Progressive Look Thumbnails
 
 	func scheduleHistogramRefresh() {
 		histogramTask?.cancel()
@@ -142,33 +176,55 @@ extension AppState {
 		}
 	}
 
+	func ensureLookThumbnailsForCurrentPhoto() {
+		guard let id = session.selectedID else { return }
+		if lookThumbnailsPhotoID != id {
+			refreshLookThumbnails()
+		}
+	}
+
 	func refreshLookThumbnails() {
 		lookThumbTask?.cancel()
 		guard let item = session.selectedItem else {
 			lookThumbnails = [:]
+			lookThumbnailsPhotoID = nil
 			return
 		}
+		let targetPhotoID = item.id
 		let looks = allLooks
 		let pipeline = pipeline
 		let cache = cache
 
 		lookThumbTask = Task { [weak self] in
-			let finalMap = await Task.detached(priority: .userInitiated) {
-				guard let cgThumb = await cache.filmstripThumbnail(for: item, maxPixelSize: 220) else {
-					return [LookID: CGImage]()
-				}
-				let baseCI = CIImage(cgImage: cgThumb)
-				var result: [LookID: CGImage] = [:]
-				for look in looks {
-					if Task.isCancelled { return result }
-					if let rendered = pipeline.renderThumbnailCGImage(baseImage: baseCI, look: look) {
-						result[look] = rendered
+			guard let cgThumb = await cache.filmstripThumbnail(for: item, maxPixelSize: 220), !Task.isCancelled else { return }
+
+			// Render & publish in progressive batches of 6 so top visible Cinematic Grades appear immediately
+			var accumulated: [LookID: CGImage] = [:]
+			let batchSize = 6
+			var start = 0
+			while start < looks.count {
+				if Task.isCancelled { return }
+				let end = min(start + batchSize, looks.count)
+				let slice = Array(looks[start ..< end])
+				let batchMap = await Task.detached(priority: .userInitiated) {
+					let baseCI = CIImage(cgImage: cgThumb)
+					var partial: [LookID: CGImage] = [:]
+					for look in slice {
+						if Task.isCancelled { return partial }
+						if let rendered = pipeline.renderThumbnailCGImage(baseImage: baseCI, look: look) {
+							partial[look] = rendered
+						}
 					}
+					return partial
+				}.value
+				guard !Task.isCancelled, let self, session.selectedID == targetPhotoID else { return }
+				for (k, v) in batchMap {
+					accumulated[k] = v
 				}
-				return result
-			}.value
-			guard !Task.isCancelled, let self else { return }
-			lookThumbnails = finalMap
+				lookThumbnails = accumulated
+				start = end
+			}
+			self?.lookThumbnailsPhotoID = targetPhotoID
 		}
 	}
 }

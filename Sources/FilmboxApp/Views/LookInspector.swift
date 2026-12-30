@@ -152,6 +152,7 @@ struct LookInspector: View {
 		}
 		.onAppear {
 			state.scheduleHistogramRefresh()
+			state.ensureLookThumbnailsForCurrentPhoto()
 		}
 	}
 

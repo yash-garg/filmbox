@@ -56,6 +56,7 @@ final class AppState {
 	var isAutoGrading: Bool = false
 	var autoGradeStatus: String?
 	var lookThumbnails: [LookID: CGImage] = [:]
+	var lookThumbnailsPhotoID: String?
 
 	// Export state
 	var exportSettings = ExportSettings()

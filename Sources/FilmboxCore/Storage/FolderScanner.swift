@@ -45,7 +45,7 @@ public enum FolderScanner {
 			options: [.skipsHiddenFiles, .skipsSubdirectoryDescendants]
 		)
 
-		struct Group {
+		struct Group: Sendable {
 			var stem: String
 			var rawURL: URL?
 			var rasterURL: URL?
@@ -71,10 +71,19 @@ public enum FolderScanner {
 			groups[key] = group
 		}
 
-		var items: [PhotoItem] = []
-		items.reserveCapacity(groups.count)
+		let groupList = Array(groups.values)
+		let count = groupList.count
+		final class SlotBuffer: @unchecked Sendable {
+			var items: [PhotoItem?]
+			init(count: Int) {
+				items = Array(repeating: nil, count: count)
+			}
+		}
+		let buffer = SlotBuffer(count: count)
 
-		for group in groups.values {
+		// Read EXIF headers concurrently across Apple Silicon cores
+		DispatchQueue.concurrentPerform(iterations: count) { idx in
+			let group = groupList[idx]
 			let sourceURL: URL
 			let pairedJPEG: URL?
 			let isRAW: Bool
@@ -88,23 +97,23 @@ public enum FolderScanner {
 				pairedJPEG = nil
 				isRAW = false
 			} else {
-				continue
+				return
 			}
 
 			let meta = readImageMetadata(from: sourceURL)
-			items.append(
-				PhotoItem(
-					id: group.stem,
-					stem: group.stem,
-					sourceURL: sourceURL,
-					pairedJPEGURL: pairedJPEG,
-					isRAW: isRAW,
-					captureDate: meta.captureDate,
-					pixelWidth: meta.width,
-					pixelHeight: meta.height
-				)
+			buffer.items[idx] = PhotoItem(
+				id: group.stem,
+				stem: group.stem,
+				sourceURL: sourceURL,
+				pairedJPEGURL: pairedJPEG,
+				isRAW: isRAW,
+				captureDate: meta.captureDate,
+				pixelWidth: meta.width,
+				pixelHeight: meta.height
 			)
 		}
+
+		var items = buffer.items.compactMap(\.self)
 
 		items.sort { lhs, rhs in
 			switch (lhs.captureDate, rhs.captureDate) {
