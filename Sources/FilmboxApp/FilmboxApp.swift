@@ -111,11 +111,29 @@ struct FilmboxApp: App {
 
 				Divider()
 
-				Button(appState.zoomToActualPixels ? "Zoom to Fit" : "Zoom to 100%") {
-					appState.zoomToActualPixels.toggle()
+				Button("Zoom In") {
+					appState.zoomIn()
+				}
+				.keyboardShortcut("=", modifiers: .command)
+				.disabled(appState.session.selectedItem == nil || appState.showExportSheet || appState.activeTab == .crop || appState.activeTab == .clean)
+
+				Button("Zoom Out") {
+					appState.zoomOut()
+				}
+				.keyboardShortcut("-", modifiers: .command)
+				.disabled(appState.session.selectedItem == nil || appState.showExportSheet || !appState.isZoomed)
+
+				Button(appState.isZoomed ? "Zoom to Fit" : "Zoom In (2×)") {
+					appState.toggleZoom()
 				}
 				.keyboardShortcut("0", modifiers: .command)
-				.disabled(appState.session.selectedItem == nil || appState.showExportSheet || appState.activeTab == .crop)
+				.disabled(appState.session.selectedItem == nil || appState.showExportSheet || appState.activeTab == .crop || appState.activeTab == .clean)
+
+				Button(appState.showGrid ? "Hide Grid" : "Show Grid") {
+					appState.showGrid.toggle()
+				}
+				.keyboardShortcut("g", modifiers: [])
+				.disabled(appState.session.selectedItem == nil || appState.showExportSheet)
 			}
 		}
 	}

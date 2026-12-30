@@ -38,10 +38,34 @@ final class AppState {
 	var activeTab: InspectorTab = .look
 	var spotBrushRadius: Double = 0.022
 	var showOriginal: Bool = false
-	var zoomToActualPixels: Bool = false
+	var showGrid: Bool = false
+	var zoomScale: CGFloat = 1.0
 	var isLoadingWorkingImage: Bool = false
 	var showExportSheet: Bool = false
 	var errorBanner: String?
+
+	var isZoomed: Bool {
+		zoomScale > 1.01
+	}
+
+	func zoomIn() {
+		guard activeTab != .crop, activeTab != .clean else { return }
+		zoomScale = min(5.0, (zoomScale * 1.35 * 100).rounded() / 100)
+	}
+
+	func zoomOut() {
+		let next = (zoomScale / 1.35 * 100).rounded() / 100
+		zoomScale = next <= 1.08 ? 1.0 : next
+	}
+
+	func resetZoom() {
+		zoomScale = 1.0
+	}
+
+	func toggleZoom() {
+		guard activeTab != .crop, activeTab != .clean else { return }
+		zoomScale = isZoomed ? 1.0 : 2.2
+	}
 
 	// Rendered preview state
 	var currentBaseImage: CIImage?
@@ -149,7 +173,7 @@ final class AppState {
 					selectedID: result.initialSelectionID
 				)
 				showOriginal = false
-				zoomToActualPixels = false
+				zoomScale = 1.0
 				currentBaseImage = nil
 				currentOriginalBaseImage = nil
 				currentBaseRAWLight = nil

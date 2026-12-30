@@ -8,7 +8,7 @@ import SwiftUI
 struct MetalCanvasView: NSViewRepresentable {
 	let image: CIImage?
 	let pipeline: ImagePipeline
-	let zoomToActualPixels: Bool
+	let zoomScale: CGFloat
 	var colorSpace: OutputColorSpace = .displayP3
 	var panOffset: CGSize = .zero
 
@@ -35,7 +35,7 @@ struct MetalCanvasView: NSViewRepresentable {
 
 	func updateNSView(_ nsView: MTKView, context: Context) {
 		context.coordinator.image = image
-		context.coordinator.zoomToActualPixels = zoomToActualPixels
+		context.coordinator.zoomScale = zoomScale
 		context.coordinator.outputColorSpace = colorSpace
 		context.coordinator.panOffset = panOffset
 		nsView.colorspace = pipeline.cgColorSpace(for: colorSpace)
@@ -47,7 +47,7 @@ struct MetalCanvasView: NSViewRepresentable {
 		let commandQueue: MTLCommandQueue?
 		var outputColorSpace: OutputColorSpace = .displayP3
 		var image: CIImage?
-		var zoomToActualPixels: Bool = false
+		var zoomScale: CGFloat = 1.0
 		var panOffset: CGSize = .zero
 
 		init(pipeline: ImagePipeline) {
@@ -75,20 +75,18 @@ struct MetalCanvasView: NSViewRepresentable {
 			if let image, !image.extent.isEmpty {
 				let drawableSize = view.drawableSize
 				let imgExtent = image.extent
-				let scale: CGFloat
-				if zoomToActualPixels {
-					scale = 1.0
-				} else {
-					let scaleX = drawableSize.width / max(1, imgExtent.width)
-					let scaleY = drawableSize.height / max(1, imgExtent.height)
-					scale = min(scaleX, scaleY)
-				}
+				let scaleX = drawableSize.width / max(1, imgExtent.width)
+				let scaleY = drawableSize.height / max(1, imgExtent.height)
+				let fitScale = min(scaleX, scaleY)
+				let clampedZoom = max(1.0, min(zoomScale, 5.0))
+				let scale = fitScale * clampedZoom
 
 				let scaledW = imgExtent.width * scale
 				let scaledH = imgExtent.height * scale
 				let backingScale = max(1.0, view.layer?.contentsScale ?? 2.0)
-				let panX = zoomToActualPixels ? panOffset.width * backingScale : 0
-				let panY = zoomToActualPixels ? -panOffset.height * backingScale : 0
+				let isZoomed = clampedZoom > 1.001
+				let panX = isZoomed ? panOffset.width * backingScale : 0
+				let panY = isZoomed ? -panOffset.height * backingScale : 0
 				let offsetX = (drawableSize.width - scaledW) / 2.0 + panX
 				let offsetY = (drawableSize.height - scaledH) / 2.0 + panY
 

@@ -7,6 +7,7 @@ struct MainView: View {
 	@State private var isDropTargeted = false
 	@State private var panOffset: CGSize = .zero
 	@State private var dragStartPan: CGSize = .zero
+	@State private var pinchBaseZoom: CGFloat?
 	@State private var spaceMonitor: Any?
 
 	var body: some View {
@@ -55,8 +56,9 @@ struct MainView: View {
 		.onChange(of: state.session.selectedID) { _, _ in
 			panOffset = .zero
 			dragStartPan = .zero
+			state.resetZoom()
 		}
-		.onChange(of: state.zoomToActualPixels) { _, isZoomed in
+		.onChange(of: state.isZoomed) { _, isZoomed in
 			if !isZoomed {
 				panOffset = .zero
 				dragStartPan = .zero
@@ -113,7 +115,7 @@ struct MainView: View {
 			MetalCanvasView(
 				image: state.currentRenderedImage,
 				pipeline: state.pipeline,
-				zoomToActualPixels: state.zoomToActualPixels,
+				zoomScale: state.zoomScale,
 				colorSpace: state.session.currentEdit.colorSpace,
 				panOffset: panOffset
 			)
@@ -121,7 +123,7 @@ struct MainView: View {
 			.gesture(
 				DragGesture(minimumDistance: 2)
 					.onChanged { value in
-						guard state.zoomToActualPixels, state.activeTab != .crop else { return }
+						guard state.isZoomed, state.activeTab != .crop, state.activeTab != .clean else { return }
 						panOffset = CGSize(
 							width: dragStartPan.width + value.translation.width,
 							height: dragStartPan.height + value.translation.height
@@ -131,14 +133,47 @@ struct MainView: View {
 						dragStartPan = panOffset
 					}
 			)
-			.onTapGesture(count: 2) {
-				if state.activeTab != .crop {
-					state.zoomToActualPixels.toggle()
-					if !state.zoomToActualPixels {
-						panOffset = .zero
-						dragStartPan = .zero
+			.simultaneousGesture(
+				MagnifyGesture()
+					.onChanged { value in
+						guard state.activeTab != .crop, state.activeTab != .clean else { return }
+						if pinchBaseZoom == nil {
+							pinchBaseZoom = state.zoomScale
+						}
+						let base = pinchBaseZoom ?? 1.0
+						let next = max(1.0, min(5.0, base * value.magnification))
+						state.zoomScale = next <= 1.03 ? 1.0 : next
 					}
+					.onEnded { _ in
+						pinchBaseZoom = nil
+					}
+			)
+			.onTapGesture(count: 2) {
+				if state.activeTab != .crop, state.activeTab != .clean {
+					state.toggleZoom()
 				}
+			}
+
+			// Optional 3x3 rule-of-thirds composition grid
+			if state.showGrid, state.activeTab != .crop, !state.isZoomed,
+			   let rendered = state.currentRenderedImage, rendered.extent.height > 0
+			{
+				GeometryReader { geo in
+					let stageRect = CGRect(origin: .zero, size: geo.size).insetBy(dx: ToolboxTheme.s4, dy: ToolboxTheme.s4)
+					let imgRect = fittedImageRect(in: stageRect, aspect: rendered.extent.width / rendered.extent.height)
+					Path { path in
+						for i in 1 ... 2 {
+							let fx = imgRect.minX + imgRect.width * CGFloat(i) / 3.0
+							let fy = imgRect.minY + imgRect.height * CGFloat(i) / 3.0
+							path.move(to: CGPoint(x: fx, y: imgRect.minY))
+							path.addLine(to: CGPoint(x: fx, y: imgRect.maxY))
+							path.move(to: CGPoint(x: imgRect.minX, y: fy))
+							path.addLine(to: CGPoint(x: imgRect.maxX, y: fy))
+						}
+					}
+					.stroke(ToolboxTheme.paper.opacity(0.28), lineWidth: 1)
+				}
+				.allowsHitTesting(false)
 			}
 
 			if state.activeTab == .crop, let rendered = state.currentRenderedImage {
@@ -171,22 +206,11 @@ struct MainView: View {
 			GeometryReader { geo in
 				let stageRect = CGRect(origin: .zero, size: geo.size).insetBy(dx: ToolboxTheme.s4, dy: ToolboxTheme.s4)
 				let tagOrigin: CGPoint = {
-					if !state.zoomToActualPixels,
+					if !state.isZoomed,
 					   let rendered = state.currentRenderedImage,
 					   rendered.extent.height > 0
 					{
-						let aspect = rendered.extent.width / rendered.extent.height
-						let containerAspect = stageRect.width / max(1, stageRect.height)
-						let imgRect: CGRect
-						if containerAspect > aspect {
-							let h = stageRect.height
-							let w = h * aspect
-							imgRect = CGRect(x: stageRect.minX + (stageRect.width - w) / 2, y: stageRect.minY, width: w, height: h)
-						} else {
-							let w = stageRect.width
-							let h = w / aspect
-							imgRect = CGRect(x: stageRect.minX, y: stageRect.minY + (stageRect.height - h) / 2, width: w, height: h)
-						}
+						let imgRect = fittedImageRect(in: stageRect, aspect: rendered.extent.width / rendered.extent.height)
 						return CGPoint(x: imgRect.minX + ToolboxTheme.s3, y: imgRect.minY + ToolboxTheme.s3)
 					}
 					return CGPoint(x: stageRect.minX + ToolboxTheme.s3, y: stageRect.minY + ToolboxTheme.s3)
@@ -197,15 +221,126 @@ struct MainView: View {
 						OverlayTag(text: "Original", showDot: true)
 					} else if state.isLoadingWorkingImage {
 						OverlayTag(text: state.session.selectedItem?.isRAW == true ? "Loading RAW" : "Loading")
-					} else if state.zoomToActualPixels {
-						OverlayTag(text: "100%")
+					} else if state.isZoomed {
+						OverlayTag(text: "\(Int((state.zoomScale * 100).rounded()))%")
 					}
 				}
 				.offset(x: tagOrigin.x, y: tagOrigin.y)
 			}
 			.allowsHitTesting(false)
+
+			// Floating bottom-center canvas controls HUD
+			if state.activeTab != .crop, state.activeTab != .clean {
+				VStack {
+					Spacer()
+					canvasControlsHUD
+						.padding(.bottom, ToolboxTheme.s5)
+				}
+			}
 		}
 		.frame(maxWidth: .infinity, maxHeight: .infinity)
+	}
+
+	private var canvasControlsHUD: some View {
+		let canPrev = (state.session.selectedIndexInVisible ?? 0) > 0
+		let canNext: Bool = {
+			guard let idx = state.session.selectedIndexInVisible else { return false }
+			return idx + 1 < state.session.visibleItems.count
+		}()
+
+		return HStack(spacing: ToolboxTheme.s1) {
+			hudIconButton("chevron.left", help: "Previous photo (←)", disabled: !canPrev) {
+				state.selectPrevious()
+			}
+			hudIconButton("chevron.right", help: "Next photo (→)", disabled: !canNext) {
+				state.selectNext()
+			}
+
+			hudDivider
+
+			hudIconButton("minus.magnifyingglass", help: "Zoom out (⌘-)", disabled: !state.isZoomed) {
+				state.zoomOut()
+			}
+
+			Button {
+				state.toggleZoom()
+			} label: {
+				Text(state.isZoomed ? "\(Int((state.zoomScale * 100).rounded()))%" : "Fit")
+					.font(ToolboxTheme.monoSmall.weight(.semibold))
+					.foregroundStyle(state.isZoomed ? ToolboxTheme.ink : ToolboxTheme.text)
+					.frame(minWidth: 46, minHeight: 26)
+					.padding(.horizontal, 6)
+					.background(
+						RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous)
+							.fill(state.isZoomed ? ToolboxTheme.paper : .clear)
+					)
+			}
+			.buttonStyle(.plain)
+			.help("Toggle Fit / Zoom (⌘0 or double-click)")
+
+			hudIconButton("plus.magnifyingglass", help: "Zoom in (⌘+)", disabled: state.zoomScale >= 4.99) {
+				state.zoomIn()
+			}
+
+			hudDivider
+
+			hudIconButton("grid", help: "Composition grid (G)", isActive: state.showGrid) {
+				state.showGrid.toggle()
+			}
+
+			hudIconButton("rotate.left", help: "Rotate 90°") {
+				state.rotateCCW()
+			}
+		}
+		.padding(.horizontal, 6)
+		.frame(height: 36)
+		.background(
+			RoundedRectangle(cornerRadius: ToolboxTheme.rM, style: .continuous)
+				.fill(ToolboxTheme.bg.opacity(0.84))
+		)
+	}
+
+	private func hudIconButton(
+		_ systemImage: String,
+		help: String,
+		isActive: Bool = false,
+		disabled: Bool = false,
+		action: @escaping () -> Void
+	) -> some View {
+		Button(action: action) {
+			Image(systemName: systemImage)
+				.font(.system(size: 13, weight: .medium))
+				.foregroundStyle(isActive ? ToolboxTheme.ink : (disabled ? ToolboxTheme.faint : ToolboxTheme.text))
+				.frame(width: 28, height: 26)
+				.background(
+					RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous)
+						.fill(isActive ? ToolboxTheme.paper : .clear)
+				)
+				.contentShape(RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous))
+		}
+		.buttonStyle(.plain)
+		.disabled(disabled)
+		.help(help)
+	}
+
+	private var hudDivider: some View {
+		Rectangle()
+			.fill(ToolboxTheme.line)
+			.frame(width: 1, height: 16)
+			.padding(.horizontal, 2)
+	}
+
+	private func fittedImageRect(in stageRect: CGRect, aspect: CGFloat) -> CGRect {
+		let containerAspect = stageRect.width / max(1, stageRect.height)
+		if containerAspect > aspect {
+			let h = stageRect.height
+			let w = h * aspect
+			return CGRect(x: stageRect.minX + (stageRect.width - w) / 2, y: stageRect.minY, width: w, height: h)
+		} else {
+			let w = stageRect.width
+			let h = w / aspect
+			return CGRect(x: stageRect.minX, y: stageRect.minY + (stageRect.height - h) / 2, width: w, height: h)
+		}
 	}
 
 	private var inspectorSidebar: some View {
@@ -217,7 +352,7 @@ struct MainView: View {
 					set: { next in
 						state.activeTab = next
 						if next == .crop || next == .clean {
-							state.zoomToActualPixels = false
+							state.resetZoom()
 						}
 						state.rerenderCurrentFromBase()
 					}
