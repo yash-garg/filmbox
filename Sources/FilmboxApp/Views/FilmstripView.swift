@@ -83,7 +83,7 @@ private struct FilmstripCard: View {
 	var body: some View {
 		Button(action: action) {
 			VStack(alignment: .leading, spacing: 6) {
-				ZStack(alignment: .topTrailing) {
+				ZStack(alignment: .topLeading) {
 					Group {
 						if let thumbnail {
 							Image(decorative: thumbnail, scale: 1.0)
@@ -94,9 +94,9 @@ private struct FilmstripCard: View {
 						}
 					}
 					.frame(width: 144, height: 96)
-					.overlay(alignment: .topLeading) {
+					.overlay(alignment: .topTrailing) {
 						if hasEdits {
-							EditedCornerFlap(isSelected: isSelected)
+							EditedCornerTriangle()
 						}
 					}
 					.clipShape(RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous))
@@ -154,31 +154,17 @@ private struct FilmstripCard: View {
 	}
 }
 
-private struct EditedCornerFlap: View {
-	let isSelected: Bool
-	private let size: CGFloat = 18
+private struct EditedCornerTriangle: View {
+	private let size: CGFloat = 14
 
 	var body: some View {
-		ZStack {
-			// Dark recessed triangle behind the folded corner
-			Path { p in
-				p.move(to: .zero)
-				p.addLine(to: CGPoint(x: size, y: 0))
-				p.addLine(to: CGPoint(x: 0, y: size))
-				p.closeSubpath()
-			}
-			.fill(ToolboxTheme.bg.opacity(0.82))
-
-			// Folded corner flap
-			Path { p in
-				p.move(to: CGPoint(x: size, y: 0))
-				p.addLine(to: CGPoint(x: 0, y: size))
-				p.addLine(to: CGPoint(x: size, y: size))
-				p.closeSubpath()
-			}
-			.fill(isSelected ? ToolboxTheme.accent : ToolboxTheme.paper.opacity(0.88))
-			.shadow(color: .black.opacity(0.45), radius: 1.5, x: 1, y: 1)
+		Path { p in
+			p.move(to: .zero)
+			p.addLine(to: CGPoint(x: size, y: 0))
+			p.addLine(to: CGPoint(x: size, y: size))
+			p.closeSubpath()
 		}
+		.fill(ToolboxTheme.accent)
 		.frame(width: size, height: size)
 		.allowsHitTesting(false)
 	}
