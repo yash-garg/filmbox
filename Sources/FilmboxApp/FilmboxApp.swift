@@ -131,6 +131,11 @@ struct FilmboxApp: App {
 				.keyboardShortcut("r", modifiers: [.command, .shift])
 				.disabled(!appState.session.currentEdit.hasEdits || appState.showExportSheet)
 
+				Button("Reset All Photos…") {
+					appState.showResetAllConfirmation = true
+				}
+				.disabled(appState.session.editedCount == 0 || appState.showExportSheet)
+
 				Divider()
 
 				Button(appState.showOriginal ? "Show Edited" : "Show Original") {

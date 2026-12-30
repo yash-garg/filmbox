@@ -44,6 +44,7 @@ final class AppState {
 	var isLoadingWorkingImage: Bool = false
 	var showExportSheet: Bool = false
 	var showHistoryPopover: Bool = false
+	var showResetAllConfirmation: Bool = false
 	var errorBanner: String?
 
 	var isZoomed: Bool {
@@ -524,6 +525,15 @@ final class AppState {
 			edit.colorSpace = space
 		}
 		showTransientBanner("Reset all edits")
+	}
+
+	func resetAllPhotosInFolder() {
+		let count = session.resetAllPhotos()
+		guard count > 0 else { return }
+		loadSelectedPhoto(refreshLookThumbnails: false, prefetch: false)
+		scheduleSidecarSave()
+		scheduleEstimateRefresh()
+		showTransientBanner("Reset edits on \(count) \(count == 1 ? "photo" : "photos")")
 	}
 
 	func autoStraightenHorizon() {

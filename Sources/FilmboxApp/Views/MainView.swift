@@ -53,6 +53,17 @@ struct MainView: View {
 		.sheet(isPresented: $state.showExportSheet) {
 			ExportSheet(state: state)
 		}
+		.alert(
+			"Reset all \(state.session.editedCount) edited photos?",
+			isPresented: $state.showResetAllConfirmation
+		) {
+			Button("Cancel", role: .cancel) {}
+			Button("Reset All", role: .destructive) {
+				state.resetAllPhotosInFolder()
+			}
+		} message: {
+			Text("Clears Look, Light, Crop, and Clean edits across this folder. Your Kept flags stay intact, and each photo can still be undone with ⌘Z.")
+		}
 		.onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
 			handleDrop(providers: providers)
 		}

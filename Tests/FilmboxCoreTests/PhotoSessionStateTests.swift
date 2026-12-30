@@ -57,3 +57,24 @@ private func makeItem(_ stem: String) -> PhotoItem {
 	#expect(session.undo() == true)
 	#expect(session.edit(for: "B").spots.isEmpty)
 }
+
+@Test func resetAllPhotosClearsEditsPreservesKeptAndSupportsUndo() {
+	var session = PhotoSessionState(items: [makeItem("A"), makeItem("B")], edits: [:], selectedID: "A")
+	session.updateEdit(for: "A", recordUndo: true) {
+		$0.look = .builtIn(.classicChrome)
+		$0.kept = true
+	}
+	session.updateEdit(for: "B", recordUndo: true) {
+		$0.light.exposure = 1.0
+	}
+
+	let resetCount = session.resetAllPhotos()
+	#expect(resetCount == 2)
+	#expect(session.edit(for: "A").hasEdits == false)
+	#expect(session.edit(for: "A").kept == true)
+	#expect(session.edit(for: "B").hasEdits == false)
+
+	// Per-photo undo still restores photo A
+	#expect(session.undo() == true)
+	#expect(session.edit(for: "A").look == .builtIn(.classicChrome))
+}

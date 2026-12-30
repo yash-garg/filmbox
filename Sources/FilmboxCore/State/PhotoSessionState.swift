@@ -202,6 +202,24 @@ public struct PhotoSessionState: Sendable {
 	}
 
 	@discardableResult
+	public mutating func resetAllPhotos() -> Int {
+		var count = 0
+		for item in items {
+			let current = edit(for: item.id)
+			guard current.hasEdits else { continue }
+			updateEdit(for: item.id, recordUndo: true, historyLabel: "Reset all") { edit in
+				let kept = edit.kept
+				let space = edit.colorSpace
+				edit = .default
+				edit.kept = kept
+				edit.colorSpace = space
+			}
+			count += 1
+		}
+		return count
+	}
+
+	@discardableResult
 	public mutating func applyCurrentSpotsToAll() -> Int {
 		guard let sourceID = selectedID else { return 0 }
 		let sourceSpots = edit(for: sourceID).spots

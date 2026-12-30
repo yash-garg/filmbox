@@ -87,6 +87,24 @@ struct HistoryPopoverView: View {
 				}
 				.frame(maxHeight: 280)
 			}
+
+			if state.session.editedCount > 0 {
+				Rectangle()
+					.fill(ToolboxTheme.line)
+					.frame(height: 1)
+
+				ToolboxButton(
+					title: "Reset all photos (\(state.session.editedCount))",
+					systemImage: "arrow.counterclockwise",
+					role: .secondary,
+					compact: true,
+					fullWidth: true
+				) {
+					state.showHistoryPopover = false
+					state.showResetAllConfirmation = true
+				}
+				.help("Reset edits on every edited photo in this folder (keeps Kept flags)")
+			}
 		}
 		.padding(ToolboxTheme.s4)
 		.frame(width: 316)
