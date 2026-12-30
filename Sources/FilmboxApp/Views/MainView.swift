@@ -8,6 +8,7 @@ struct MainView: View {
 	@State private var dragStartInspectorWidth: Double?
 	@State private var isHoveringDivider = false
 	@State private var isDropTargeted = false
+	@State private var isFullScreen = false
 	@State private var panOffset: CGSize = .zero
 	@State private var dragStartPan: CGSize = .zero
 	@State private var pinchBaseZoom: CGFloat?
@@ -47,7 +48,7 @@ struct MainView: View {
 			}
 		}
 		.background(ToolboxTheme.bg)
-		.background(WindowChromeAccessor(titlebarHeight: 52))
+		.background(WindowChromeAccessor(titlebarHeight: 52, isFullScreen: $isFullScreen))
 		.preferredColorScheme(.dark)
 		.ignoresSafeArea(.container, edges: .top)
 		.sheet(isPresented: $state.showExportSheet) {
@@ -473,8 +474,9 @@ struct MainView: View {
 
 			// Left & right button clusters
 			HStack(spacing: ToolboxTheme.s2) {
-				// Space for macOS window traffic lights
-				Color.clear.frame(width: 78, height: 1)
+				// Space for macOS traffic lights when windowed; collapses to 16 px gutter in fullscreen
+				Color.clear.frame(width: isFullScreen ? ToolboxTheme.s4 : 78, height: 1)
+					.animation(.easeInOut(duration: 0.2), value: isFullScreen)
 
 				ToolboxButton(
 					title: hasPhotos ? "" : "Open",
@@ -616,9 +618,12 @@ private struct WindowDragArea: NSViewRepresentable {
 
 private struct WindowChromeAccessor: NSViewRepresentable {
 	let titlebarHeight: CGFloat
+	@Binding var isFullScreen: Bool
 
 	func makeCoordinator() -> Coordinator {
-		Coordinator(titlebarHeight: titlebarHeight)
+		Coordinator(titlebarHeight: titlebarHeight, onFullScreenChanged: { full in
+			isFullScreen = full
+		})
 	}
 
 	func makeNSView(context: Context) -> NSView {
@@ -632,6 +637,9 @@ private struct WindowChromeAccessor: NSViewRepresentable {
 	}
 
 	func updateNSView(_ nsView: NSView, context: Context) {
+		context.coordinator.onFullScreenChanged = { full in
+			isFullScreen = full
+		}
 		if let window = nsView.window {
 			context.coordinator.attach(to: window)
 		}
@@ -644,11 +652,13 @@ private struct WindowChromeAccessor: NSViewRepresentable {
 	@MainActor
 	final class Coordinator: NSObject {
 		let titlebarHeight: CGFloat
+		var onFullScreenChanged: (Bool) -> Void
 		private weak var window: NSWindow?
 		private var observers: [NSObjectProtocol] = []
 
-		init(titlebarHeight: CGFloat) {
+		init(titlebarHeight: CGFloat, onFullScreenChanged: @escaping (Bool) -> Void) {
 			self.titlebarHeight = titlebarHeight
+			self.onFullScreenChanged = onFullScreenChanged
 		}
 
 		func detach() {
@@ -668,6 +678,7 @@ private struct WindowChromeAccessor: NSViewRepresentable {
 			window.titleVisibility = .hidden
 			window.isMovableByWindowBackground = true
 			window.backgroundColor = ToolboxTheme.bgNSColor
+			onFullScreenChanged(window.styleMask.contains(.fullScreen))
 
 			let names: [Notification.Name] = [
 				NSWindow.didResizeNotification,
@@ -689,6 +700,31 @@ private struct WindowChromeAccessor: NSViewRepresentable {
 				}
 				observers.append(obs)
 			}
+
+			let enterObs = NotificationCenter.default.addObserver(
+				forName: NSWindow.willEnterFullScreenNotification,
+				object: window,
+				queue: .main
+			) { [weak self] _ in
+				Task { @MainActor in
+					self?.onFullScreenChanged(true)
+				}
+			}
+			let exitObs = NotificationCenter.default.addObserver(
+				forName: NSWindow.willExitFullScreenNotification,
+				object: window,
+				queue: .main
+			) { [weak self, weak window] _ in
+				Task { @MainActor in
+					self?.onFullScreenChanged(false)
+					if let window {
+						self?.centerTrafficLights(in: window)
+					}
+				}
+			}
+			observers.append(enterObs)
+			observers.append(exitObs)
+
 			centerTrafficLights(in: window)
 		}
 
