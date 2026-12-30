@@ -26,9 +26,10 @@ jobs:
 
       - name: Build Filmbox.app & DMG
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
-            VERSION="0.1.0-${GITHUB_SHA::7}"
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="nightly"
           fi
           bash scripts/package-dmg.sh "$VERSION"
 
@@ -37,6 +38,19 @@ jobs:
         with:
           name: Filmbox-macos-arm64
           path: |
+            build/*.dmg
+            build/SHA256SUMS.txt
+
+      - name: Update Nightly Release (on main)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: nightly
+          name: Nightly Build
+          prerelease: true
+          make_latest: false
+          body: "Automated build from the latest commit on `main` (`${{ github.sha }}`)."
+          files: |
             build/*.dmg
             build/SHA256SUMS.txt
 

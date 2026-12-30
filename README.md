@@ -5,7 +5,7 @@
 # Filmbox
 
 [![CI & Release](https://github.com/yash-garg/filmbox/actions/workflows/ci.yml/badge.svg)](https://github.com/yash-garg/filmbox/actions/workflows/ci.yml)
-[![Download Latest DMG](https://img.shields.io/badge/Download-Latest%20macOS%20DMG-FF5B23?style=flat&logo=apple&logoColor=white)](https://nightly.link/yash-garg/filmbox/workflows/ci/main/Filmbox-macos-arm64.zip)
+[![Download Latest DMG](https://img.shields.io/badge/Download-Latest%20macOS%20DMG-FF5B23?style=flat&logo=apple&logoColor=white)](https://github.com/yash-garg/filmbox/releases/download/nightly/Filmbox-nightly-macos-arm64.dmg)
 [![Releases](https://img.shields.io/github/v/release/yash-garg/filmbox?label=Release&color=24221E)](https://github.com/yash-garg/filmbox/releases)
 
 **Fast, offline macOS RAW/JPEG photo editor with cinema & Fujifilm 3D LUTs, spot healing, and non-destructive batch export.**
