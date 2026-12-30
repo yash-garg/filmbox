@@ -217,6 +217,31 @@ struct ToolboxSlider: View {
 	}
 }
 
+struct ToolboxSwitch: View {
+	@Binding var isOn: Bool
+
+	var body: some View {
+		Button {
+			withAnimation(.easeOut(duration: 0.16)) {
+				isOn.toggle()
+			}
+		} label: {
+			ZStack(alignment: isOn ? .trailing : .leading) {
+				Capsule()
+					.fill(isOn ? ToolboxTheme.paper : ToolboxTheme.raised)
+					.frame(width: 40, height: 24)
+
+				Circle()
+					.fill(isOn ? ToolboxTheme.ink : ToolboxTheme.dim)
+					.frame(width: 18, height: 18)
+					.padding(3)
+			}
+			.contentShape(Capsule())
+		}
+		.buttonStyle(.plain)
+	}
+}
+
 struct SectionLabel: View {
 	let text: String
 

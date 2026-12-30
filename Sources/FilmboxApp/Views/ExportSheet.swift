@@ -167,10 +167,7 @@ struct ExportSheet: View {
 							.foregroundStyle(ToolboxTheme.dim)
 					}
 					Spacer()
-					Toggle("", isOn: $state.exportSettings.removeLocation)
-						.labelsHidden()
-						.toggleStyle(.switch)
-						.tint(ToolboxTheme.paper)
+					ToolboxSwitch(isOn: $state.exportSettings.removeLocation)
 				}
 				.padding(.horizontal, ToolboxTheme.s3)
 				.padding(.vertical, 10)

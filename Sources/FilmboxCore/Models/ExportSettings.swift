@@ -103,7 +103,7 @@ public struct ExportSettings: Equatable, Codable, Sendable {
 		format: ExportFormat = .jpeg,
 		quality: ExportQuality = .best,
 		maxLongEdge: Int? = nil,
-		removeLocation: Bool = true
+		removeLocation: Bool = false
 	) {
 		self.scope = scope
 		self.format = format
