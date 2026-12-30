@@ -1,6 +1,7 @@
 import Foundation
 
 public enum LookCategory: String, Sendable {
+	case cinematic
 	case cinema
 	case fuji
 	case recipe
@@ -8,6 +9,13 @@ public enum LookCategory: String, Sendable {
 
 public enum BuiltInLook: String, Codable, CaseIterable, Sendable, Identifiable {
 	case original
+
+	// Stylized Cinematic Grades (Rec.709 33³ .cube)
+	case desertApocalypse
+	case goldenHour
+	case grittyWarFilm
+	case neonNoir
+	case pastelVintage
 
 	// Real Spectral Cinema & Analog .cube LUTs (MIT, ComfyUI-Darkroom)
 	case vision3_250D
@@ -49,7 +57,9 @@ public enum BuiltInLook: String, Codable, CaseIterable, Sendable, Identifiable {
 
 	public var category: LookCategory {
 		switch self {
-		case .original, .vision3_250D, .vision3_500T, .vision3_500T_2393, .vision3_50D,
+		case .original, .desertApocalypse, .goldenHour, .grittyWarFilm, .neonNoir, .pastelVintage:
+			.cinematic
+		case .vision3_250D, .vision3_500T, .vision3_500T_2393, .vision3_50D,
 		     .doubleX5222, .fujiPro400H, .fujiNatura1600, .fujiC200,
 		     .ektar100, .ektachrome100D, .portra800, .trix400:
 			.cinema
@@ -65,6 +75,11 @@ public enum BuiltInLook: String, Codable, CaseIterable, Sendable, Identifiable {
 
 	public var bundledCubeResourceName: String? {
 		switch self {
+		case .desertApocalypse: "sony_desert_apocalypse"
+		case .goldenHour: "sony_golden_hour"
+		case .grittyWarFilm: "sony_gritty_war_film"
+		case .neonNoir: "sony_neon_noir"
+		case .pastelVintage: "sony_pastel_vintage"
 		case .vision3_250D: "vision3_250d_2383"
 		case .vision3_500T: "vision3_500t_2383"
 		case .vision3_500T_2393: "vision3_500t_2393"
@@ -84,6 +99,11 @@ public enum BuiltInLook: String, Codable, CaseIterable, Sendable, Identifiable {
 	public var displayName: String {
 		switch self {
 		case .original: "Original"
+		case .desertApocalypse: "Desert Apocalypse"
+		case .goldenHour: "Golden Hour"
+		case .grittyWarFilm: "Gritty War Film"
+		case .neonNoir: "Neon Noir"
+		case .pastelVintage: "Pastel Vintage"
 		case .vision3_250D: "Vision3 250D"
 		case .vision3_500T: "Vision3 500T"
 		case .vision3_500T_2393: "Vision3 2393"
@@ -115,6 +135,10 @@ public enum BuiltInLook: String, Codable, CaseIterable, Sendable, Identifiable {
 		case .superia400: "Superia 400"
 		case .pacificBlues: "Pacific Blues"
 		}
+	}
+
+	public static var cinematicGrades: [BuiltInLook] {
+		allCases.filter { $0.category == .cinematic }
 	}
 
 	public static var cinemaLooks: [BuiltInLook] {

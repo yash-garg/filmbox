@@ -66,7 +66,8 @@ public enum FujifilmLUTs {
 
 	private static func transform(r: Double, g: Double, b: Double, look: BuiltInLook) -> (Double, Double, Double) {
 		switch look {
-		case .original, .vision3_250D, .vision3_500T, .vision3_500T_2393, .vision3_50D,
+		case .original, .desertApocalypse, .goldenHour, .grittyWarFilm, .neonNoir, .pastelVintage,
+		     .vision3_250D, .vision3_500T, .vision3_500T_2393, .vision3_50D,
 		     .doubleX5222, .fujiPro400H, .fujiNatura1600, .fujiC200,
 		     .ektar100, .ektachrome100D, .portra800, .trix400:
 			return (r, g, b)

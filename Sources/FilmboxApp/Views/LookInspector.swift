@@ -102,6 +102,11 @@ struct LookInspector: View {
 			}
 
 			lookSection(
+				title: "Cinematic grades",
+				looks: BuiltInLook.cinematicGrades.map { .builtIn($0) }
+			)
+
+			lookSection(
 				title: "Cinema & spectral film",
 				looks: BuiltInLook.cinemaLooks.map { .builtIn($0) }
 			)
