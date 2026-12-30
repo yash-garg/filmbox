@@ -2,18 +2,39 @@ import Foundation
 
 public enum FujifilmLUTs {
 	private static let dimension = 33
-
-	private static let cachedCubes: [BuiltInLook: ColorCube] = {
-		var map: [BuiltInLook: ColorCube] = [:]
-		for look in BuiltInLook.allCases where look != .original {
-			map[look] = generateCube(for: look)
-		}
-		return map
-	}()
+	private static let cacheLock = NSLock()
+	private nonisolated(unsafe) static var cache: [BuiltInLook: ColorCube] = [:]
 
 	public static func cube(for look: BuiltInLook) -> ColorCube? {
 		guard look != .original else { return nil }
-		return cachedCubes[look]
+		cacheLock.lock()
+		if let existing = cache[look] {
+			cacheLock.unlock()
+			return existing
+		}
+		cacheLock.unlock()
+
+		let built: ColorCube? = if let resourceName = look.bundledCubeResourceName {
+			loadBundledCube(resourceName: resourceName, title: look.displayName)
+		} else {
+			generateCube(for: look)
+		}
+
+		if let built {
+			cacheLock.lock()
+			cache[look] = built
+			cacheLock.unlock()
+		}
+		return built
+	}
+
+	private static func loadBundledCube(resourceName: String, title: String) -> ColorCube? {
+		let url = Bundle.module.url(forResource: resourceName, withExtension: "cube", subdirectory: "LUTs")
+			?? Bundle.module.url(forResource: resourceName, withExtension: "cube")
+		guard let url, let text = try? String(contentsOf: url, encoding: .utf8) else {
+			return nil
+		}
+		return try? CubeParser.parse(text, fallbackTitle: title)
 	}
 
 	private static func generateCube(for look: BuiltInLook) -> ColorCube {
@@ -45,7 +66,9 @@ public enum FujifilmLUTs {
 
 	private static func transform(r: Double, g: Double, b: Double, look: BuiltInLook) -> (Double, Double, Double) {
 		switch look {
-		case .original:
+		case .original, .vision3_250D, .vision3_500T, .vision3_500T_2393, .vision3_50D,
+		     .doubleX5222, .fujiPro400H, .fujiNatura1600, .fujiC200,
+		     .ektar100, .ektachrome100D, .portra800, .trix400:
 			return (r, g, b)
 
         // MARK: Fuji Film Simulations

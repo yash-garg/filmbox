@@ -1,13 +1,29 @@
 import Foundation
 
 public enum LookCategory: String, Sendable {
+	case cinema
 	case fuji
 	case recipe
 }
 
 public enum BuiltInLook: String, Codable, CaseIterable, Sendable, Identifiable {
-	// Fuji Film Simulations
 	case original
+
+	// Real Spectral Cinema & Analog .cube LUTs (MIT, ComfyUI-Darkroom)
+	case vision3_250D
+	case vision3_500T
+	case vision3_500T_2393
+	case vision3_50D
+	case doubleX5222
+	case fujiPro400H
+	case fujiNatura1600
+	case fujiC200
+	case ektar100
+	case ektachrome100D
+	case portra800
+	case trix400
+
+	// Fuji Film Simulations
 	case classicChrome
 	case classicNeg
 	case eterna
@@ -33,7 +49,11 @@ public enum BuiltInLook: String, Codable, CaseIterable, Sendable, Identifiable {
 
 	public var category: LookCategory {
 		switch self {
-		case .original, .classicChrome, .classicNeg, .eterna, .bleachBypass,
+		case .original, .vision3_250D, .vision3_500T, .vision3_500T_2393, .vision3_50D,
+		     .doubleX5222, .fujiPro400H, .fujiNatura1600, .fujiC200,
+		     .ektar100, .ektachrome100D, .portra800, .trix400:
+			.cinema
+		case .classicChrome, .classicNeg, .eterna, .bleachBypass,
 		     .velvia, .astia, .provia, .realaAce, .nostalgicNeg, .proNegHi,
 		     .acros, .acrosRed:
 			.fuji
@@ -43,9 +63,39 @@ public enum BuiltInLook: String, Codable, CaseIterable, Sendable, Identifiable {
 		}
 	}
 
+	public var bundledCubeResourceName: String? {
+		switch self {
+		case .vision3_250D: "vision3_250d_2383"
+		case .vision3_500T: "vision3_500t_2383"
+		case .vision3_500T_2393: "vision3_500t_2393"
+		case .vision3_50D: "vision3_50d_2383"
+		case .doubleX5222: "kodak_5222_2302_dev_5"
+		case .fujiPro400H: "fuji_pro_400h_ca_maxima"
+		case .fujiNatura1600: "fuji_natura_1600_ca_dpii"
+		case .fujiC200: "fuji_c200_ca_dpii"
+		case .ektar100: "ektar_100_endura_premier"
+		case .ektachrome100D: "ektachrome_100d_radiance_iii"
+		case .portra800: "portra_800_endura_premier"
+		case .trix400: "trix_400_polymax_grade_3"
+		default: nil
+		}
+	}
+
 	public var displayName: String {
 		switch self {
 		case .original: "Original"
+		case .vision3_250D: "Vision3 250D"
+		case .vision3_500T: "Vision3 500T"
+		case .vision3_500T_2393: "Vision3 2393"
+		case .vision3_50D: "Vision3 50D"
+		case .doubleX5222: "Double-X 5222"
+		case .fujiPro400H: "Fuji Pro 400H"
+		case .fujiNatura1600: "Natura 1600"
+		case .fujiC200: "Fuji C200"
+		case .ektar100: "Ektar 100"
+		case .ektachrome100D: "Ektachrome 100D"
+		case .portra800: "Portra 800"
+		case .trix400: "Tri-X 400"
 		case .classicChrome: "Classic Chrome"
 		case .classicNeg: "Classic Neg"
 		case .eterna: "Eterna Cinema"
@@ -65,6 +115,10 @@ public enum BuiltInLook: String, Codable, CaseIterable, Sendable, Identifiable {
 		case .superia400: "Superia 400"
 		case .pacificBlues: "Pacific Blues"
 		}
+	}
+
+	public static var cinemaLooks: [BuiltInLook] {
+		allCases.filter { $0.category == .cinema }
 	}
 
 	public static var fujiSimulations: [BuiltInLook] {

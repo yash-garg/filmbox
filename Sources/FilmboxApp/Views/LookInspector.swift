@@ -78,6 +78,11 @@ struct LookInspector: View {
 			}
 
 			lookSection(
+				title: "Cinema & spectral film",
+				looks: BuiltInLook.cinemaLooks.map { .builtIn($0) }
+			)
+
+			lookSection(
 				title: "Fuji simulations",
 				looks: BuiltInLook.fujiSimulations.map { .builtIn($0) }
 			)

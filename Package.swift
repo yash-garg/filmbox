@@ -13,7 +13,10 @@ let package = Package(
 	targets: [
 		.target(
 			name: "FilmboxCore",
-			path: "Sources/FilmboxCore"
+			path: "Sources/FilmboxCore",
+			resources: [
+				.process("Resources"),
+			]
 		),
 		.executableTarget(
 			name: "FilmboxApp",
