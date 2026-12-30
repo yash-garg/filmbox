@@ -96,14 +96,29 @@ struct LookInspector: View {
 				lookSection(title: "Custom LUTs", looks: state.customLooks)
 			}
 
-			ToolboxButton(
-				title: "Import .cube…",
-				systemImage: "square.and.arrow.down",
-				role: .secondary,
-				compact: true,
-				fullWidth: true
-			) {
-				state.presentImportCubePanel()
+			HStack(spacing: ToolboxTheme.s2) {
+				ToolboxButton(
+					title: "Import .cube…",
+					systemImage: "square.and.arrow.down",
+					role: .secondary,
+					compact: true,
+					fullWidth: true
+				) {
+					state.presentImportCubePanel()
+				}
+
+				ToolboxButton(
+					title: "Export .cube…",
+					systemImage: "square.and.arrow.up",
+					role: .secondary,
+					compact: true,
+					fullWidth: true
+				) {
+					state.presentExportCubePanel()
+				}
+				.disabled(state.session.currentEdit.look == .builtIn(.original))
+				.opacity(state.session.currentEdit.look == .builtIn(.original) ? 0.45 : 1.0)
+				.help("Export the selected look as a 33³ .cube 3D LUT")
 			}
 		}
 	}

@@ -155,6 +155,12 @@ struct FilmboxApp: App {
 				}
 				.keyboardShortcut("g", modifiers: [])
 				.disabled(appState.session.selectedItem == nil || appState.showExportSheet)
+
+				Button(appState.showFilmstrip ? "Hide Photo Strip" : "Show Photo Strip") {
+					appState.showFilmstrip.toggle()
+				}
+				.keyboardShortcut("\\", modifiers: .command)
+				.disabled(appState.session.items.isEmpty || appState.showExportSheet)
 			}
 		}
 	}

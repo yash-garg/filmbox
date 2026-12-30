@@ -55,3 +55,12 @@ import Testing
 	#expect(a == b)
 	#expect(a.hashValue == b.hashValue)
 }
+
+@Test func cubeExporterRoundTripsCleanlyThroughCubeParser() throws {
+	let original = try #require(FujifilmLUTs.cube(for: .classicChrome))
+	let text = CubeExporter.serialize(original)
+	let parsed = try CubeParser.parse(text, fallbackTitle: "Fallback")
+	#expect(parsed.dimension == original.dimension)
+	#expect(parsed.title == original.title)
+	#expect(parsed.rgbaFloatData.count == original.rgbaFloatData.count)
+}

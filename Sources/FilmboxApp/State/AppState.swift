@@ -36,6 +36,7 @@ final class AppState {
 
 	// UI state
 	var activeTab: InspectorTab = .look
+	var showFilmstrip: Bool = true
 	var spotBrushRadius: Double = 0.022
 	var showOriginal: Bool = false
 	var showGrid: Bool = false
@@ -582,6 +583,33 @@ final class AppState {
 				refreshLookThumbnails()
 			} catch {
 				errorBanner = "Could not import LUT: \(error.localizedDescription)"
+			}
+		}
+	}
+
+	func presentExportCubePanel() {
+		let currentLook = session.currentEdit.look
+		let cube: ColorCube? = switch currentLook {
+		case let .builtIn(builtIn):
+			FujifilmLUTs.cube(for: builtIn)
+		case let .custom(_, fileName):
+			try? CustomLUTStore.loadCube(fileName: fileName)
+		}
+		guard let cube else { return }
+
+		let panel = NSSavePanel()
+		panel.allowedContentTypes = [UTType(filenameExtension: "cube") ?? .data]
+		let safeName = currentLook.displayName
+			.replacingOccurrences(of: " ", with: "_")
+			.replacingOccurrences(of: "+", with: "Plus")
+		panel.nameFieldStringValue = "\(safeName).cube"
+		panel.prompt = "Export LUT"
+		if panel.runModal() == .OK, let url = panel.url {
+			do {
+				try CubeExporter.write(cube, to: url)
+				showTransientBanner("Exported \(url.lastPathComponent)")
+			} catch {
+				errorBanner = "Could not export LUT: \(error.localizedDescription)"
 			}
 		}
 	}

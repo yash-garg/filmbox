@@ -88,11 +88,19 @@ struct MainView: View {
 
 	private var editorWorkspace: some View {
 		HStack(spacing: 0) {
-			// Left/center: canvas + readout + filmstrip
+			// Left vertical filmstrip rail
+			if state.showFilmstrip {
+				FilmstripView(state: state)
+
+				Rectangle()
+					.fill(ToolboxTheme.line)
+					.frame(width: 1)
+			}
+
+			// Center: canvas + readout bar
 			VStack(spacing: 0) {
 				canvasStage
 				ReadoutBar(state: state)
-				FilmstripView(state: state)
 			}
 			.frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -418,6 +426,21 @@ struct MainView: View {
 			.help("Open photo or folder (⌘O)")
 
 			if hasPhotos {
+				ToolboxButton(
+					title: "",
+					systemImage: "sidebar.left",
+					role: .secondary,
+					compact: true,
+					isActive: state.showFilmstrip
+				) {
+					withAnimation(.easeOut(duration: 0.16)) {
+						state.showFilmstrip.toggle()
+					}
+				}
+				.help("Toggle photo strip (⌘\\)")
+			}
+
+			if hasPhotos {
 				HStack(spacing: ToolboxTheme.s2) {
 					Text(windowTitle)
 						.font(ToolboxTheme.body)
@@ -479,7 +502,12 @@ struct MainView: View {
 		}
 		.padding(.trailing, ToolboxTheme.s4)
 		.frame(height: 52)
-		.background(ToolboxTheme.bg)
+		.background(
+			ZStack {
+				ToolboxTheme.bg
+				WindowDragArea()
+			}
+		)
 		.overlay(alignment: .bottom) {
 			Rectangle().fill(ToolboxTheme.line).frame(height: 1)
 		}
@@ -512,6 +540,22 @@ struct MainView: View {
 	private func handleDrop(providers: [NSItemProvider]) -> Bool {
 		DropURLCollector.collect(providers: providers) { urls in
 			state.handleDroppedURLs(urls)
+		}
+	}
+}
+
+private struct WindowDragArea: NSViewRepresentable {
+	func makeNSView(context _: Context) -> NSView {
+		DragView()
+	}
+
+	func updateNSView(_: NSView, context _: Context) {}
+
+	private final class DragView: NSView {
+		override var mouseDownCanMoveWindow: Bool { true }
+
+		override func mouseDown(with event: NSEvent) {
+			window?.performDrag(with: event)
 		}
 	}
 }
