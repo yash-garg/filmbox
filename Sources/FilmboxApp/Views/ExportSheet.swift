@@ -11,7 +11,7 @@ struct ExportSheet: View {
 	}
 
 	var body: some View {
-		VStack(alignment: .leading, spacing: ToolboxTheme.s5) {
+		Group {
 			switch state.exportPhase {
 			case .configuring:
 				configuringView
@@ -24,7 +24,7 @@ struct ExportSheet: View {
 			}
 		}
 		.padding(ToolboxTheme.s5)
-		.frame(width: 460)
+		.frame(width: 456)
 		.background(ToolboxTheme.surface)
 		.preferredColorScheme(.dark)
 		.interactiveDismissDisabled(isExporting)
@@ -38,8 +38,9 @@ struct ExportSheet: View {
 	private var configuringView: some View {
 		let count = state.session.items(for: state.exportSettings.scope).count
 
-		return VStack(alignment: .leading, spacing: ToolboxTheme.s5) {
-			HStack {
+		return VStack(alignment: .leading, spacing: ToolboxTheme.s4) {
+			// Header
+			HStack(alignment: .center) {
 				Text("Save as")
 					.font(ToolboxTheme.title)
 					.foregroundStyle(ToolboxTheme.text)
@@ -48,12 +49,13 @@ struct ExportSheet: View {
 					dismiss()
 				} label: {
 					Image(systemName: "xmark")
-						.font(.system(size: 13, weight: .semibold))
+						.font(.system(size: 12, weight: .semibold))
 						.foregroundStyle(ToolboxTheme.dim)
 						.frame(width: 28, height: 28)
 						.background(Circle().fill(ToolboxTheme.raised))
 				}
 				.buttonStyle(.plain)
+				.help("Close")
 			}
 
 			// Scope
@@ -69,18 +71,19 @@ struct ExportSheet: View {
 						case .allEdited: "Edited (\(state.session.editedCount))"
 						}
 					},
-					compact: true
+					compact: true,
+					trackColor: ToolboxTheme.bg
 				)
 			}
 
-			// Format stacked cards (matching android-toolbox Export sheet)
+			// Format stacked cards
 			VStack(spacing: ToolboxTheme.s1) {
 				ForEach(ExportFormat.allCases) { format in
 					let isSelected = state.exportSettings.format == format
 					Button {
 						state.exportSettings.format = format
 					} label: {
-						HStack {
+						HStack(alignment: .center, spacing: ToolboxTheme.s3) {
 							VStack(alignment: .leading, spacing: 2) {
 								Text(format.displayName)
 									.font(ToolboxTheme.body)
@@ -91,22 +94,24 @@ struct ExportSheet: View {
 							}
 							Spacer()
 							Text(formattedEstimate(for: format, count: count))
-								.font(ToolboxTheme.body.monospacedDigit())
+								.font(ToolboxTheme.monoSmall.weight(.semibold))
 								.foregroundStyle(isSelected ? ToolboxTheme.ink : ToolboxTheme.text)
+								.fixedSize()
 						}
-						.padding(.horizontal, ToolboxTheme.s4)
-						.padding(.vertical, ToolboxTheme.s3)
+						.padding(.horizontal, ToolboxTheme.s3)
+						.padding(.vertical, 10)
 						.background(
-							RoundedRectangle(cornerRadius: ToolboxTheme.rM, style: .continuous)
-								.fill(isSelected ? ToolboxTheme.paper : ToolboxTheme.bg)
+							RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous)
+								.fill(isSelected ? ToolboxTheme.paper : .clear)
 						)
+						.contentShape(RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous))
 					}
 					.buttonStyle(.plain)
 				}
 			}
 			.padding(ToolboxTheme.s1)
 			.background(
-				RoundedRectangle(cornerRadius: ToolboxTheme.rM + 4, style: .continuous)
+				RoundedRectangle(cornerRadius: ToolboxTheme.rM, style: .continuous)
 					.fill(ToolboxTheme.bg)
 			)
 
@@ -118,55 +123,64 @@ struct ExportSheet: View {
 						options: ExportQuality.allCases,
 						selection: $state.exportSettings.quality,
 						label: { $0.displayName },
-						compact: true
+						compact: true,
+						trackColor: ToolboxTheme.bg
 					)
 				}
 			}
 
-			// Long-edge size steps
+			// Resolution presets (1080p / 2K / 4K / Full)
 			VStack(alignment: .leading, spacing: ToolboxTheme.s2) {
-				HStack {
+				HStack(alignment: .firstTextBaseline) {
 					SectionLabel("Size")
-					Spacer()
-					Text(sizeStepLabel)
-						.font(ToolboxTheme.small.weight(.semibold).monospacedDigit())
+					Text(outputDimensionsLabel)
+						.font(ToolboxTheme.monoSmall)
 						.foregroundStyle(ToolboxTheme.text)
+						.fixedSize()
 				}
 				ToolboxSegmented(
-					options: Array(0 ..< ExportSettings.sizeSteps.count),
+					options: ExportSizePreset.all,
 					selection: Binding(
 						get: {
-							ExportSettings.sizeSteps.firstIndex(of: state.exportSettings.maxLongEdge) ?? (ExportSettings.sizeSteps.count - 1)
+							ExportSizePreset.all.first { $0.maxLongEdge == state.exportSettings.maxLongEdge }
+								?? ExportSizePreset.all.last!
 						},
-						set: { idx in
-							state.exportSettings.maxLongEdge = ExportSettings.sizeSteps[idx]
+						set: { preset in
+							state.exportSettings.maxLongEdge = preset.maxLongEdge
 						}
 					),
-					label: { idx in
-						if let px = ExportSettings.sizeSteps[idx] {
-							return "\(px)"
-						}
-						return "Full"
-					},
-					compact: true
+					label: { $0.label },
+					compact: true,
+					trackColor: ToolboxTheme.bg
 				)
 			}
 
-			// Metadata toggle + Destination
-			VStack(spacing: ToolboxTheme.s3) {
-				Toggle(isOn: $state.exportSettings.removeLocation) {
+			// Grouped options card: Remove location + Save destination
+			VStack(spacing: 0) {
+				HStack(alignment: .center, spacing: ToolboxTheme.s3) {
 					VStack(alignment: .leading, spacing: 2) {
 						Text("Remove location")
 							.font(ToolboxTheme.body)
 							.foregroundStyle(ToolboxTheme.text)
-						Text("Strips GPS coordinates while keeping camera & date EXIF")
+						Text("Strips GPS while keeping camera & date EXIF")
 							.font(ToolboxTheme.small)
 							.foregroundStyle(ToolboxTheme.dim)
 					}
+					Spacer()
+					Toggle("", isOn: $state.exportSettings.removeLocation)
+						.labelsHidden()
+						.toggleStyle(.switch)
+						.tint(ToolboxTheme.paper)
 				}
-				.toggleStyle(.switch)
+				.padding(.horizontal, ToolboxTheme.s3)
+				.padding(.vertical, 10)
 
-				HStack {
+				Rectangle()
+					.fill(ToolboxTheme.line)
+					.frame(height: 1)
+					.padding(.horizontal, ToolboxTheme.s3)
+
+				HStack(alignment: .center, spacing: ToolboxTheme.s3) {
 					VStack(alignment: .leading, spacing: 2) {
 						Text("Save to")
 							.font(ToolboxTheme.small)
@@ -181,7 +195,13 @@ struct ExportSheet: View {
 						state.chooseExportDirectory()
 					}
 				}
+				.padding(.horizontal, ToolboxTheme.s3)
+				.padding(.vertical, 10)
 			}
+			.background(
+				RoundedRectangle(cornerRadius: ToolboxTheme.rM, style: .continuous)
+					.fill(ToolboxTheme.bg)
+			)
 
 			// Primary signal-orange Save button
 			ToolboxButton(
@@ -201,7 +221,7 @@ struct ExportSheet: View {
 
 	private func exportingView(completed: Int, total: Int, currentName: String) -> some View {
 		let pct = total > 0 ? Int((Double(completed) / Double(total) * 100.0).rounded()) : 0
-		return VStack(spacing: ToolboxTheme.s5) {
+		return VStack(alignment: .center, spacing: ToolboxTheme.s4) {
 			Text("\(pct)%")
 				.font(ToolboxTheme.display)
 				.foregroundStyle(ToolboxTheme.text)
@@ -210,20 +230,22 @@ struct ExportSheet: View {
 				.tint(ToolboxTheme.accent)
 
 			Text("Exporting \(currentName) (\(completed + 1) of \(total))")
-				.font(ToolboxTheme.small.monospacedDigit())
+				.font(ToolboxTheme.monoSmall)
 				.foregroundStyle(ToolboxTheme.dim)
 
 			ToolboxButton(title: "Cancel", role: .secondary, fullWidth: true) {
 				state.cancelExport()
 			}
+			.padding(.top, ToolboxTheme.s2)
 		}
+		.frame(maxWidth: .infinity)
 		.padding(.vertical, ToolboxTheme.s4)
 	}
 
 	private func finishedView(count: Int, totalBytes: Int64, destinationURL: URL, firstFileURL: URL?) -> some View {
 		let sizeText = ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)
-		return VStack(spacing: ToolboxTheme.s5) {
-			VStack(spacing: ToolboxTheme.s2) {
+		return VStack(alignment: .center, spacing: ToolboxTheme.s5) {
+			VStack(alignment: .center, spacing: ToolboxTheme.s2) {
 				Image(systemName: "checkmark.circle.fill")
 					.font(.system(size: 36))
 					.foregroundStyle(ToolboxTheme.paper)
@@ -233,6 +255,7 @@ struct ExportSheet: View {
 				Text("\(count) \(count == 1 ? "photo" : "photos") saved to \(destinationURL.lastPathComponent)")
 					.font(ToolboxTheme.small)
 					.foregroundStyle(ToolboxTheme.dim)
+					.multilineTextAlignment(.center)
 			}
 
 			HStack(spacing: ToolboxTheme.s2) {
@@ -254,31 +277,47 @@ struct ExportSheet: View {
 				}
 			}
 		}
+		.frame(maxWidth: .infinity)
 		.padding(.vertical, ToolboxTheme.s4)
 	}
 
 	private func failedView(message: String) -> some View {
-		VStack(spacing: ToolboxTheme.s4) {
+		VStack(alignment: .center, spacing: ToolboxTheme.s4) {
 			Text("Export failed")
 				.font(ToolboxTheme.title)
 				.foregroundStyle(ToolboxTheme.text)
 			Text(message)
 				.font(ToolboxTheme.small)
 				.foregroundStyle(ToolboxTheme.dim)
+				.multilineTextAlignment(.center)
 			ToolboxButton(title: "Back", role: .secondary, fullWidth: true) {
 				state.exportPhase = .configuring
 			}
 		}
+		.frame(maxWidth: .infinity)
 		.padding(.vertical, ToolboxTheme.s4)
 	}
 
 	// MARK: - Helpers
 
-	private var sizeStepLabel: String {
-		if let px = state.exportSettings.maxLongEdge {
-			return "\(px) px long edge"
+	private var outputDimensionsLabel: String {
+		guard let item = state.session.selectedItem else {
+			return state.exportSettings.maxLongEdge.map { "\($0) px" } ?? "Full resolution"
 		}
-		return "Full resolution"
+		let cropped = item.croppedDimensions(for: state.session.edit(for: item.id).crop)
+		guard cropped.width > 0, cropped.height > 0 else {
+			return state.exportSettings.maxLongEdge.map { "\($0) px" } ?? "Full"
+		}
+		if let maxEdge = state.exportSettings.maxLongEdge {
+			let longEdge = max(cropped.width, cropped.height)
+			if longEdge > maxEdge {
+				let scale = Double(maxEdge) / Double(longEdge)
+				let w = max(1, Int((Double(cropped.width) * scale).rounded()))
+				let h = max(1, Int((Double(cropped.height) * scale).rounded()))
+				return "\(w) × \(h)"
+			}
+		}
+		return "\(cropped.width) × \(cropped.height)"
 	}
 
 	private func formattedEstimate(for format: ExportFormat, count: Int) -> String {

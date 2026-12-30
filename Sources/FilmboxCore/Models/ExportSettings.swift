@@ -77,8 +77,20 @@ public enum ExportQuality: String, Codable, CaseIterable, Sendable, Identifiable
 	}
 }
 
+public struct ExportSizePreset: Equatable, Hashable, Sendable {
+	public let label: String
+	public let maxLongEdge: Int?
+
+	public static let all: [ExportSizePreset] = [
+		ExportSizePreset(label: "1080p", maxLongEdge: 1920),
+		ExportSizePreset(label: "2K", maxLongEdge: 2560),
+		ExportSizePreset(label: "4K", maxLongEdge: 3840),
+		ExportSizePreset(label: "Full", maxLongEdge: nil),
+	]
+}
+
 public struct ExportSettings: Equatable, Codable, Sendable {
-	public static let sizeSteps: [Int?] = [1200, 2048, 3000, 4000, nil]
+	public static let sizeSteps: [Int?] = ExportSizePreset.all.map(\.maxLongEdge)
 
 	public var scope: ExportScope
 	public var format: ExportFormat

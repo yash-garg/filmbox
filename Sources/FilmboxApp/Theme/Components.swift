@@ -70,6 +70,7 @@ struct ToolboxSegmented<Option: Hashable>: View {
 	@Binding var selection: Option
 	let label: (Option) -> String
 	var compact: Bool = false
+	var trackColor: Color = ToolboxTheme.surface
 
 	var body: some View {
 		HStack(spacing: ToolboxTheme.s1) {
@@ -97,7 +98,7 @@ struct ToolboxSegmented<Option: Hashable>: View {
 		.padding(ToolboxTheme.s1)
 		.background(
 			RoundedRectangle(cornerRadius: ToolboxTheme.rM, style: .continuous)
-				.fill(ToolboxTheme.surface)
+				.fill(trackColor)
 		)
 	}
 }
