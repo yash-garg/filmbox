@@ -163,8 +163,8 @@ struct FilmboxApp: App {
 				.keyboardShortcut("0", modifiers: .command)
 				.disabled(appState.session.selectedItem == nil || appState.showExportSheet || appState.activeTab == .crop || appState.activeTab == .clean)
 
-				Button(appState.showGrid ? "Hide Grid" : "Show Grid") {
-					appState.showGrid.toggle()
+				Button("Cycle Composition Grid") {
+					appState.cycleCompositionGrid()
 				}
 				.keyboardShortcut("g", modifiers: [])
 				.disabled(appState.session.selectedItem == nil || appState.showExportSheet)

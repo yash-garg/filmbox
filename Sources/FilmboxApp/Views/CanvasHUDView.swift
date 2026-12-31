@@ -2,6 +2,7 @@ import SwiftUI
 
 struct CanvasHUDView: View {
 	let state: AppState
+	@State private var showGridPopover = false
 
 	var body: some View {
 		let canPrev = (state.session.selectedIndexInVisible ?? 0) > 0
@@ -46,8 +47,11 @@ struct CanvasHUDView: View {
 
 			hudDivider
 
-			hudIconButton("grid", help: "Composition grid (G)", isActive: state.showGrid) {
-				state.showGrid.toggle()
+			hudIconButton("grid", help: "Composition grid (G)", isActive: state.isGridActive) {
+				showGridPopover.toggle()
+			}
+			.popover(isPresented: $showGridPopover, arrowEdge: .top) {
+				gridPopover
 			}
 
 			hudIconButton("rotate.left", help: "Rotate 90°") {
@@ -104,5 +108,41 @@ struct CanvasHUDView: View {
 			.fill(ToolboxTheme.line)
 			.frame(width: 1, height: 16)
 			.padding(.horizontal, 2)
+	}
+
+	private var gridPopover: some View {
+		VStack(spacing: ToolboxTheme.s1) {
+			ForEach(CompositionGrid.allCases) { grid in
+				let isSelected = state.compositionGrid == grid
+				Button {
+					state.compositionGrid = grid
+					showGridPopover = false
+				} label: {
+					HStack {
+						Text(grid.displayName)
+							.font(ToolboxTheme.small.weight(.semibold))
+							.foregroundStyle(isSelected ? ToolboxTheme.ink : ToolboxTheme.text)
+						Spacer()
+						if isSelected {
+							Image(systemName: "checkmark")
+								.font(.system(size: 11, weight: .bold))
+								.foregroundStyle(ToolboxTheme.ink)
+						}
+					}
+					.padding(.horizontal, 10)
+					.frame(height: 30)
+					.background(
+						RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous)
+							.fill(isSelected ? ToolboxTheme.paper : .clear)
+					)
+					.contentShape(RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous))
+				}
+				.buttonStyle(.plain)
+			}
+		}
+		.padding(ToolboxTheme.s2)
+		.frame(width: 196)
+		.background(ToolboxTheme.surface)
+		.preferredColorScheme(.dark)
 	}
 }

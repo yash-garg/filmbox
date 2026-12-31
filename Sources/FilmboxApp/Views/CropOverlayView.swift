@@ -4,6 +4,7 @@ import SwiftUI
 struct CropOverlayView: View {
 	let imageAspect: CGFloat
 	@Binding var crop: CropSettings
+	var grid: CompositionGrid = .thirds
 	var onDragStart: () -> Void
 	var onDragEnd: () -> Void
 
@@ -34,20 +35,9 @@ struct CropOverlayView: View {
 				.fill(ToolboxTheme.bg.opacity(0.62), style: FillStyle(eoFill: true))
 				.allowsHitTesting(false)
 
-				// Rule-of-thirds grid while dragging
+				// Active composition grid while dragging crop handles
 				if isDragging {
-					Path { path in
-						for i in 1 ... 2 {
-							let fx = cropFrame.minX + cropFrame.width * CGFloat(i) / 3.0
-							let fy = cropFrame.minY + cropFrame.height * CGFloat(i) / 3.0
-							path.move(to: CGPoint(x: fx, y: cropFrame.minY))
-							path.addLine(to: CGPoint(x: fx, y: cropFrame.maxY))
-							path.move(to: CGPoint(x: cropFrame.minX, y: fy))
-							path.addLine(to: CGPoint(x: cropFrame.maxX, y: fy))
-						}
-					}
-					.stroke(ToolboxTheme.paper.opacity(0.35), lineWidth: 1)
-					.allowsHitTesting(false)
+					CompositionGridOverlay(grid: grid, rect: cropFrame, opacity: 0.38)
 				}
 
 				// Crop border (orange = "this goes into your output")

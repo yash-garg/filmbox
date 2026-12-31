@@ -37,8 +37,20 @@ final class AppState {
 	var scrollToSelectionToken: Int = 0
 	var spotBrushRadius: Double = 0.022
 	var showOriginal: Bool = false
-	var showGrid: Bool = false
+	var compositionGrid: CompositionGrid = .off
 	var zoomScale: CGFloat = 1.0
+
+	var isGridActive: Bool {
+		compositionGrid != .off
+	}
+
+	func cycleCompositionGrid() {
+		compositionGrid = compositionGrid.next
+		if compositionGrid != .off {
+			showTransientBanner("Grid · \(compositionGrid.displayName)")
+		}
+	}
+
 	var isLoadingWorkingImage: Bool = false
 	var showExportSheet: Bool = false
 	var showHistoryPopover: Bool = false

@@ -54,24 +54,14 @@ struct CanvasStageView: View {
 				}
 			}
 
-			// Optional 3x3 rule-of-thirds composition grid
-			if state.showGrid, state.activeTab != .crop, !state.isZoomed,
+			// Optional composition grid overlay
+			if state.isGridActive, state.activeTab != .crop, !state.isZoomed,
 			   let rendered = state.currentRenderedImage, rendered.extent.height > 0
 			{
 				GeometryReader { geo in
 					let stageRect = CGRect(origin: .zero, size: geo.size).insetBy(dx: ToolboxTheme.s4, dy: ToolboxTheme.s4)
 					let imgRect = fittedImageRect(in: stageRect, aspect: rendered.extent.width / rendered.extent.height)
-					Path { path in
-						for i in 1 ... 2 {
-							let fx = imgRect.minX + imgRect.width * CGFloat(i) / 3.0
-							let fy = imgRect.minY + imgRect.height * CGFloat(i) / 3.0
-							path.move(to: CGPoint(x: fx, y: imgRect.minY))
-							path.addLine(to: CGPoint(x: fx, y: imgRect.maxY))
-							path.move(to: CGPoint(x: imgRect.minX, y: fy))
-							path.addLine(to: CGPoint(x: imgRect.maxX, y: fy))
-						}
-					}
-					.stroke(ToolboxTheme.paper.opacity(0.28), lineWidth: 1)
+					CompositionGridOverlay(grid: state.compositionGrid, rect: imgRect)
 				}
 				.allowsHitTesting(false)
 			}
@@ -87,6 +77,7 @@ struct CanvasStageView: View {
 							state.updateCurrentEdit(recordUndo: false) { $0.crop = newCrop }
 						}
 					),
+					grid: state.isGridActive ? state.compositionGrid : .thirds,
 					onDragStart: { state.beginInteractiveEdit() },
 					onDragEnd: { state.endInteractiveEdit() }
 				)
