@@ -53,6 +53,7 @@ final class AppState {
 
 	var isLoadingWorkingImage: Bool = false
 	var showExportSheet: Bool = false
+	var showPhotosPicker: Bool = false
 	var showHistoryPopover: Bool = false
 	var showResetAllConfirmation: Bool = false
 	var errorBanner: String?

@@ -47,6 +47,11 @@ struct FilmboxApp: App {
 				}
 				.keyboardShortcut("o", modifiers: .command)
 
+				Button("Import from Photos…") {
+					appState.presentPhotosPicker()
+				}
+				.keyboardShortcut("o", modifiers: [.command, .shift])
+
 				Button("Export…") {
 					appState.openExportSheet()
 				}

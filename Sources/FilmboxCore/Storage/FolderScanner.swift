@@ -15,7 +15,7 @@ public struct FolderScanResult: Sendable {
 
 public enum FolderScanner {
 	public static let supportedRAWExtensions: Set<String> = ["arw"]
-	public static let supportedRasterExtensions: Set<String> = ["jpg", "jpeg", "heic"]
+	public static let supportedRasterExtensions: Set<String> = ["jpg", "jpeg", "heic", "png"]
 	public static let allSupportedExtensions: Set<String> = supportedRAWExtensions.union(supportedRasterExtensions)
 
 	public static func resolveDropTarget(urls: [URL]) -> (folderURL: URL, targetStem: String?)? {

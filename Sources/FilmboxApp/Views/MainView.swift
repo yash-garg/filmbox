@@ -1,5 +1,6 @@
 import AppKit
 import FilmboxCore
+import PhotosUI
 import SwiftUI
 
 struct MainView: View {
@@ -9,6 +10,7 @@ struct MainView: View {
 	@State private var isHoveringDivider = false
 	@State private var isDropTargeted = false
 	@State private var isFullScreen = false
+	@State private var photosSelection: [PhotosPickerItem] = []
 	@State private var spaceMonitor: Any?
 
 	var body: some View {
@@ -36,6 +38,17 @@ struct MainView: View {
 		.ignoresSafeArea(.container, edges: .top)
 		.sheet(isPresented: $state.showExportSheet) {
 			ExportSheet(state: state)
+		}
+		.photosPicker(
+			isPresented: $state.showPhotosPicker,
+			selection: $photosSelection,
+			maxSelectionCount: 50,
+			matching: .images
+		)
+		.onChange(of: photosSelection) { _, newItems in
+			guard !newItems.isEmpty else { return }
+			state.importFromPhotosLibrary(newItems)
+			photosSelection = []
 		}
 		.alert(
 			"Reset all \(state.session.editedCount) edited photos?",

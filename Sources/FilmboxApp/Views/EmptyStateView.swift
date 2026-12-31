@@ -22,12 +22,22 @@ struct EmptyStateView: View {
 					.frame(maxWidth: 340)
 			}
 
-			ToolboxButton(
-				title: "Open photo or folder",
-				systemImage: "photo.on.rectangle.angled",
-				role: .primary
-			) {
-				state.presentOpenFolderPanel()
+			HStack(spacing: ToolboxTheme.s2) {
+				ToolboxButton(
+					title: "Open photo or folder",
+					systemImage: "photo.on.rectangle.angled",
+					role: .primary
+				) {
+					state.presentOpenFolderPanel()
+				}
+
+				ToolboxButton(
+					title: "From Photos",
+					systemImage: "photo.stack",
+					role: .secondary
+				) {
+					state.presentPhotosPicker()
+				}
 			}
 
 			if !state.recentFolders.isEmpty {

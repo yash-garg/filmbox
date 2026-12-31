@@ -1,12 +1,35 @@
 import FilmboxCore
 import Foundation
+import PhotosUI
+import SwiftUI
 
 extension AppState {
-	// MARK: - Opening Folders & Drops
+	// MARK: - Opening Folders, Photos Library & Drops
 
 	func presentOpenFolderPanel() {
 		if let urls = SystemPanels.pickPhotosOrFolder() {
 			handleDroppedURLs(urls)
+		}
+	}
+
+	func presentPhotosPicker() {
+		showPhotosPicker = true
+	}
+
+	func importFromPhotosLibrary(_ items: [PhotosPickerItem]) {
+		guard !items.isEmpty else { return }
+		showTransientBanner("Importing \(items.count) \(items.count == 1 ? "photo" : "photos") from Photos…")
+		Task { [weak self] in
+			do {
+				guard let folder = try await PhotosLibraryImporter.importSelection(items) else {
+					self?.errorBanner = "Could not import selected photos from Photos library."
+					return
+				}
+				self?.openFolder(folder)
+			} catch {
+				FilmboxLog.workspace.error("Photos import failed: \(error.localizedDescription, privacy: .public)")
+				self?.errorBanner = "Photos import failed: \(error.localizedDescription)"
+			}
 		}
 	}
 
