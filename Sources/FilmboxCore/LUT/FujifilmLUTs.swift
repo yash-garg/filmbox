@@ -29,12 +29,31 @@ public enum FujifilmLUTs {
 	}
 
 	private static func loadBundledCube(resourceName: String, title: String) -> ColorCube? {
-		let url = Bundle.module.url(forResource: resourceName, withExtension: "cube", subdirectory: "LUTs")
-			?? Bundle.module.url(forResource: resourceName, withExtension: "cube")
+		guard let bundle = resolveCoreResourceBundle() else { return nil }
+		let url = bundle.url(forResource: resourceName, withExtension: "cube", subdirectory: "LUTs")
+			?? bundle.url(forResource: resourceName, withExtension: "cube")
 		guard let url, let text = try? String(contentsOf: url, encoding: .utf8) else {
 			return nil
 		}
 		return try? CubeParser.parse(text, fallbackTitle: title)
+	}
+
+	private static func resolveCoreResourceBundle() -> Bundle? {
+		let bundleName = "Filmbox_FilmboxCore.bundle"
+		let candidates: [URL?] = [
+			Bundle.main.resourceURL?.appendingPathComponent(bundleName),
+			Bundle.main.bundleURL.appendingPathComponent(bundleName),
+			Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent(bundleName),
+		]
+		for case let url? in candidates {
+			if let found = Bundle(url: url) {
+				return found
+			}
+		}
+		if Bundle.main.bundleURL.pathExtension != "app" {
+			return Bundle.module
+		}
+		return nil
 	}
 
 	private static func generateCube(for look: BuiltInLook) -> ColorCube {

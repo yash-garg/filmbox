@@ -48,10 +48,11 @@ enum ToolboxTheme {
 	static let label = Font.custom(monoFamily, size: 10.5).weight(.semibold).monospacedDigit()
 
 	static func registerFonts() {
+		let bundle = resolveAppResourceBundle()
 		let fontURLs: [URL]
-		if let nested = Bundle.module.urls(forResourcesWithExtension: "ttf", subdirectory: "Fonts"), !nested.isEmpty {
+		if let nested = bundle?.urls(forResourcesWithExtension: "ttf", subdirectory: "Fonts"), !nested.isEmpty {
 			fontURLs = nested
-		} else if let top = Bundle.module.urls(forResourcesWithExtension: "ttf", subdirectory: nil), !top.isEmpty {
+		} else if let top = bundle?.urls(forResourcesWithExtension: "ttf", subdirectory: nil), !top.isEmpty {
 			fontURLs = top
 		} else {
 			return
@@ -59,6 +60,25 @@ enum ToolboxTheme {
 		for url in fontURLs {
 			CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
 		}
+	}
+
+	private static func resolveAppResourceBundle() -> Bundle? {
+		let bundleName = "Filmbox_FilmboxApp.bundle"
+		let candidates: [URL?] = [
+			Bundle.main.resourceURL?.appendingPathComponent(bundleName),
+			Bundle.main.bundleURL.appendingPathComponent(bundleName),
+			Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent(bundleName),
+		]
+		for case let url? in candidates {
+			if let found = Bundle(url: url) {
+				return found
+			}
+		}
+		// Only fall back to SwiftPM's Bundle.module when running via `swift run` (not packaged .app)
+		if Bundle.main.bundleURL.pathExtension != "app" {
+			return Bundle.module
+		}
+		return nil
 	}
 }
 
