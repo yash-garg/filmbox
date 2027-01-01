@@ -529,7 +529,7 @@ private struct LightSectionCard<Content: View>: View {
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: 0) {
-			HStack(spacing: ToolboxTheme.s2) {
+			HStack(spacing: 0) {
 				Button {
 					withAnimation(.easeOut(duration: 0.16)) {
 						isExpanded.toggle()
@@ -561,6 +561,9 @@ private struct LightSectionCard<Content: View>: View {
 								.lineLimit(1)
 						}
 					}
+					.padding(.leading, ToolboxTheme.s3)
+					.padding(.trailing, isModified && onReset != nil ? ToolboxTheme.s2 : ToolboxTheme.s3)
+					.frame(maxWidth: .infinity, maxHeight: .infinity)
 					.contentShape(Rectangle())
 				}
 				.buttonStyle(.plain)
@@ -578,10 +581,10 @@ private struct LightSectionCard<Content: View>: View {
 							.contentShape(RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous))
 					}
 					.buttonStyle(.plain)
+					.padding(.trailing, ToolboxTheme.s3)
 					.help("Reset \(title.lowercased())")
 				}
 			}
-			.padding(.horizontal, ToolboxTheme.s3)
 			.frame(height: 38)
 			.background(isHovered ? ToolboxTheme.raised.opacity(0.45) : .clear)
 			.onHover { isHovered = $0 }
