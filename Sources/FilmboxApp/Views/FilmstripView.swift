@@ -64,7 +64,7 @@ struct FilmstripView: View {
 				.padding(ToolboxTheme.s4)
 			} else {
 				ScrollViewReader { proxy in
-					ScrollView(.vertical, showsIndicators: false) {
+					ScrollView(.vertical, showsIndicators: true) {
 						LazyVStack(spacing: ToolboxTheme.s2) {
 							ForEach(state.session.visibleItems) { item in
 								let edit = state.session.edit(for: item.id)
