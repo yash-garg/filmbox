@@ -40,6 +40,16 @@ Native Swift 6 · SwiftUI · CoreImage · Metal · Apple Vision
 | `⌘+` / `⌘-` / `⌘0` | Zoom in / out / Fit | `⇧⌘A` | Auto-grade photo |
 | `G` / `⌘\` | Grid / Toggle sidebar | `⇧⌘R` / `⌘E` | Reset photo / Export |
 
+## Install
+
+Download the latest **`.dmg`** from the badge above and drag **Filmbox** into **Applications**.
+
+Because builds are ad-hoc signed (no Apple Developer ID), macOS Gatekeeper may block the first launch — clear the quarantine flag once:
+
+```sh
+xattr -cr /Applications/Filmbox.app
+```
+
 ## Build
 
 Requires **macOS 15+** (Apple Silicon) and Xcode Command Line Tools (Swift 6).
