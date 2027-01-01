@@ -22,6 +22,11 @@ public extension ImagePipeline {
 		// 2. 3D LUT (Look) + Strength blend (preserving >1.0 HDR specular headroom when HDR is on)
 		image = applyLook(to: image, edit: edit)
 
+		// 2.5 35mm film halation (warm red-orange highlight bleed)
+		if edit.halation > 0.01 {
+			image = applyHalation(to: image, amount: edit.halation)
+		}
+
 		// 3. Film grain (resolution-consistent)
 		if edit.grain != .off {
 			image = applyFilmGrain(to: image, level: edit.grain)
@@ -234,6 +239,50 @@ private extension ImagePipeline {
 			}
 		}
 		return image
+	}
+
+	func applyHalation(to image: CIImage, amount: Double) -> CIImage {
+		let extent = image.extent
+		guard !extent.isEmpty else { return image }
+
+		// 1. Isolate bright highlights above 0.76
+		let thresh = CIFilter.colorMatrix()
+		thresh.inputImage = image
+		thresh.rVector = CIVector(x: 4.2, y: 0, z: 0, w: 0)
+		thresh.gVector = CIVector(x: 0, y: 4.2, z: 0, w: 0)
+		thresh.bVector = CIVector(x: 0, y: 0, z: 4.2, w: 0)
+		thresh.biasVector = CIVector(x: -3.2, y: -3.2, z: -3.2, w: 0)
+		guard let shifted = thresh.outputImage else { return image }
+
+		let clampPos = CIFilter.colorClamp()
+		clampPos.inputImage = shifted
+		clampPos.minComponents = CIVector(x: 0, y: 0, z: 0, w: 0)
+		clampPos.maxComponents = CIVector(x: 2.0, y: 2.0, z: 2.0, w: 1)
+		guard let highlights = clampPos.outputImage else { return image }
+
+		// 2. Tint highlights warm 35mm film-base red-orange scaled by halation strength
+		let strength = CGFloat(min(max(amount / 100.0, 0), 1))
+		let tint = CIFilter.colorMatrix()
+		tint.inputImage = highlights
+		tint.rVector = CIVector(x: 0.85 * strength, y: 0.25 * strength, z: 0.05 * strength, w: 0)
+		tint.gVector = CIVector(x: 0.16 * strength, y: 0.12 * strength, z: 0.0, w: 0)
+		tint.bVector = CIVector(x: 0.02 * strength, y: 0.01 * strength, z: 0.01 * strength, w: 0)
+		tint.aVector = CIVector(x: 0, y: 0, z: 0, w: 1)
+		guard let tinted = tint.outputImage else { return image }
+
+		// 3. Resolution-consistent optical bloom blur
+		let longEdge = max(extent.width, extent.height)
+		let radius = Float(max(6.0, longEdge * 0.016))
+		let blur = CIFilter.gaussianBlur()
+		blur.inputImage = tinted.clampedToExtent()
+		blur.radius = radius
+		guard let glow = blur.outputImage?.cropped(to: extent) else { return image }
+
+		// 4. Screen blend over image so highlights bloom softly without clipping midtones
+		let blend = CIFilter.screenBlendMode()
+		blend.inputImage = glow
+		blend.backgroundImage = image
+		return blend.outputImage?.cropped(to: extent) ?? image
 	}
 
 	func applyFilmGrain(to image: CIImage, level: GrainLevel) -> CIImage {

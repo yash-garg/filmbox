@@ -87,7 +87,7 @@ struct LookInspector: View {
 			}
 
 			VStack(alignment: .leading, spacing: ToolboxTheme.s2) {
-				SectionLabel("Film grain")
+				SectionLabel("Film texture")
 				ToolboxSegmented(
 					options: GrainLevel.allCases,
 					selection: Binding(
@@ -99,6 +99,22 @@ struct LookInspector: View {
 					label: { $0.displayName },
 					compact: true
 				)
+
+				ToolboxSlider(
+					title: "Halation",
+					value: Binding(
+						get: { state.session.currentEdit.halation },
+						set: { val in
+							state.updateCurrentEdit(recordUndo: false) { $0.halation = val }
+						}
+					),
+					range: 0 ... 100,
+					defaultValue: 0,
+					formatValue: { "\(Int($0.rounded()))%" },
+					onDragStart: { state.beginInteractiveEdit() },
+					onDragEnd: { state.endInteractiveEdit() }
+				)
+				.padding(.top, ToolboxTheme.s1)
 			}
 
 			lookSection(

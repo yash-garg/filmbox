@@ -163,6 +163,30 @@ private func writeSyntheticJPEG(to url: URL, width: Int = 120, height: Int = 80,
 	}
 }
 
+@Test func halationAddsWarmRedOrangeGlowAroundBrightHighlight() throws {
+	let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+	let ctx = try #require(CGContext(
+		data: nil, width: 120, height: 120, bitsPerComponent: 8, bytesPerRow: 0,
+		space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+	))
+	ctx.setFillColor(red: 0.05, green: 0.05, blue: 0.05, alpha: 1.0)
+	ctx.fill(CGRect(x: 0, y: 0, width: 120, height: 120))
+	ctx.setFillColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 1.0)
+	ctx.fillEllipse(in: CGRect(x: 52, y: 52, width: 16, height: 16))
+
+	let base = try CIImage(cgImage: #require(ctx.makeImage()))
+	let pipeline = ImagePipeline()
+	var edit = PhotoEdit.default
+	edit.halation = 85
+
+	let rendered = pipeline.render(baseImage: base, isRAW: false, edit: edit, applyCrop: false)
+	// Sample 4 px outside the white circle: should have a warm red-orange halo (R > G > B)
+	let halo = samplePixel(pipeline: pipeline, image: rendered, x: 72, y: 60, colorSpace: colorSpace)
+	#expect(halo[0] > 35)
+	#expect(halo[0] > halo[1])
+	#expect(halo[1] > halo[2])
+}
+
 private func samplePixel(pipeline: ImagePipeline, image: CIImage, x: Int, y: Int, colorSpace: CGColorSpace) -> [UInt8] {
 	var pixel = [UInt8](repeating: 0, count: 4)
 	pipeline.context.render(

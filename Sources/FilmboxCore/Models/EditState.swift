@@ -446,6 +446,7 @@ public struct PhotoEdit: Equatable, Codable, Sendable {
 	public var look: LookID
 	public var lookStrength: Double
 	public var grain: GrainLevel
+	public var halation: Double
 	public var light: LightSettings
 	public var crop: CropSettings
 	public var spots: [SpotHeal]
@@ -460,6 +461,7 @@ public struct PhotoEdit: Equatable, Codable, Sendable {
 		look: LookID = .builtIn(.original),
 		lookStrength: Double = 1.0,
 		grain: GrainLevel = .off,
+		halation: Double = 0,
 		light: LightSettings = .identity,
 		crop: CropSettings = .identity,
 		spots: [SpotHeal] = [],
@@ -471,6 +473,7 @@ public struct PhotoEdit: Equatable, Codable, Sendable {
 		self.look = look
 		self.lookStrength = lookStrength
 		self.grain = grain
+		self.halation = halation
 		self.light = light
 		self.crop = crop
 		self.spots = spots
@@ -485,6 +488,7 @@ public struct PhotoEdit: Equatable, Codable, Sendable {
 		look = try container.decodeIfPresent(LookID.self, forKey: .look) ?? .builtIn(.original)
 		lookStrength = try container.decodeIfPresent(Double.self, forKey: .lookStrength) ?? 1.0
 		grain = try container.decodeIfPresent(GrainLevel.self, forKey: .grain) ?? .off
+		halation = try container.decodeIfPresent(Double.self, forKey: .halation) ?? 0
 		light = try container.decodeIfPresent(LightSettings.self, forKey: .light) ?? .identity
 		crop = try container.decodeIfPresent(CropSettings.self, forKey: .crop) ?? .identity
 		spots = try container.decodeIfPresent([SpotHeal].self, forKey: .spots) ?? []
@@ -497,6 +501,7 @@ public struct PhotoEdit: Equatable, Codable, Sendable {
 	public var hasEdits: Bool {
 		look != .builtIn(.original)
 			|| grain != .off
+			|| halation > 0.01
 			|| !light.isIdentity
 			|| !crop.isIdentity
 			|| !spots.isEmpty

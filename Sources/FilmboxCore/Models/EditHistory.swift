@@ -70,6 +70,9 @@ public enum EditDiffDescriber {
 		if before.grain != after.grain {
 			return "Grain → \(after.grain.displayName)"
 		}
+		if abs(before.halation - after.halation) > 0.5 {
+			return "Halation \(Int(after.halation.rounded()))%"
+		}
 		if before.rawFlat != after.rawFlat {
 			return after.rawFlat ? "RAW → Flat" : "RAW → Standard"
 		}
