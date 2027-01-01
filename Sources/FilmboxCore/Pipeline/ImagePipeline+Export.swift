@@ -137,8 +137,8 @@ public extension ImagePipeline {
 		}
 
 		if settings.borderStyle != .none {
-			let caption: String? = settings.includeExifCaption
-				? ExportBorderRenderer.captionText(for: PhotoMetadata.read(for: item))
+			let caption: ExportCaptionParts? = settings.includeExifCaption
+				? ExportBorderRenderer.captionParts(for: PhotoMetadata.read(for: item))
 				: nil
 			if let framed = ExportBorderRenderer.apply(
 				to: cgImage,

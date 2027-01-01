@@ -2,23 +2,41 @@ import CoreGraphics
 import CoreText
 import Foundation
 
+public struct ExportCaptionParts: Equatable, Sendable {
+	public let left: String?
+	public let right: String?
+
+	public var isEmpty: Bool {
+		(left?.isEmpty ?? true) && (right?.isEmpty ?? true)
+	}
+}
+
 public enum ExportBorderRenderer {
-	public static func captionText(for metadata: PhotoMetadata) -> String? {
-		var parts: [String] = []
+	public static func captionParts(for metadata: PhotoMetadata) -> ExportCaptionParts {
+		var leftItems: [String] = []
 		if let camera = metadata.camera, !camera.isEmpty {
-			parts.append(camera)
+			leftItems.append(camera)
 		}
-		if let focal = metadata.focalLength { parts.append(focal) }
-		if let aperture = metadata.aperture { parts.append(aperture) }
-		if let shutter = metadata.shutterSpeed { parts.append(shutter) }
-		if let iso = metadata.iso { parts.append(iso) }
-		return parts.isEmpty ? nil : parts.joined(separator: "  ·  ")
+		if let lens = metadata.lens, !lens.isEmpty {
+			leftItems.append(lens)
+		}
+
+		var rightItems: [String] = []
+		if let focal = metadata.focalLength { rightItems.append(focal.replacingOccurrences(of: " mm", with: "mm")) }
+		if let aperture = metadata.aperture { rightItems.append(aperture) }
+		if let shutter = metadata.shutterSpeed { rightItems.append(shutter.replacingOccurrences(of: " s", with: "s")) }
+		if let iso = metadata.iso { rightItems.append(iso) }
+
+		return ExportCaptionParts(
+			left: leftItems.isEmpty ? nil : leftItems.joined(separator: "  ·  "),
+			right: rightItems.isEmpty ? nil : rightItems.joined(separator: "   ")
+		)
 	}
 
 	public static func apply(
 		to image: CGImage,
 		style: ExportBorderStyle,
-		caption: String?,
+		caption: ExportCaptionParts?,
 		colorSpace: CGColorSpace
 	) -> CGImage? {
 		guard style != .none else { return image }
@@ -26,10 +44,10 @@ public enum ExportBorderRenderer {
 		let imgW = image.width
 		let imgH = image.height
 		let shortEdge = Double(min(imgW, imgH))
-		let hasCaption = (caption?.isEmpty == false)
+		let hasCaption = !(caption?.isEmpty ?? true)
 		let bottomPad = hasCaption
-			? max(44, Int((shortEdge * 0.10).rounded()))
-			: max(28, Int((shortEdge * 0.065).rounded()))
+			? max(44, Int((shortEdge * 0.068).rounded()))
+			: max(28, Int((shortEdge * 0.055).rounded()))
 
 		let outW = imgW
 		let outH = imgH + bottomPad
@@ -55,32 +73,73 @@ public enum ExportBorderRenderer {
 		let photoRect = CGRect(x: 0, y: bottomPad, width: imgW, height: imgH)
 		ctx.draw(image, in: photoRect)
 
-		// Optional centered EXIF caption in bottom strip
+		// Quiet Corner Split EXIF strip (left: camera · lens, right: exposure specs)
 		if let caption, !caption.isEmpty {
-			let fontSize = max(12.0, min(42.0, Double(bottomPad) * 0.25))
-			let font = CTFontCreateWithName("IBMPlexMono-Medium" as CFString, fontSize, nil)
-			let textColor = captionColor(for: style, colorSpace: colorSpace)
-			let attrs: [NSAttributedString.Key: Any] = [
-				NSAttributedString.Key(kCTFontAttributeName as String): font,
-				NSAttributedString.Key(kCTForegroundColorAttributeName as String): textColor,
-				NSAttributedString.Key(kCTKernAttributeName as String): fontSize * 0.04,
-			]
-			let attrStr = NSAttributedString(string: caption, attributes: attrs)
-			let line = CTLineCreateWithAttributedString(attrStr)
-			var ascent: CGFloat = 0
-			var descent: CGFloat = 0
-			var leading: CGFloat = 0
-			let lineWidth = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
+			let sideInset = max(20.0, Double(imgW) * 0.030)
+			let sansSize = max(11.0, min(36.0, Double(bottomPad) * 0.23))
+			let monoSize = max(10.5, min(33.0, Double(bottomPad) * 0.21))
 
-			let sideInset = max(16.0, Double(imgW) * 0.04)
-			let textX = (CGFloat(outW) - lineWidth) / 2.0
-			let textY = (CGFloat(bottomPad) - (ascent + descent)) / 2.0 + descent
-			ctx.textMatrix = .identity
-			ctx.textPosition = CGPoint(x: max(CGFloat(sideInset), textX), y: textY)
-			CTLineDraw(line, ctx)
+			let primaryInk = primaryCaptionColor(for: style, colorSpace: colorSpace)
+			let secondaryInk = secondaryCaptionColor(for: style, colorSpace: colorSpace)
+
+			if let leftText = caption.left, !leftText.isEmpty {
+				let font = CTFontCreateWithName("IBM Plex Sans" as CFString, sansSize, nil)
+				drawLine(
+					leftText,
+					font: font,
+					color: primaryInk,
+					kern: sansSize * 0.02,
+					in: ctx,
+					x: CGFloat(sideInset),
+					stripHeight: CGFloat(bottomPad),
+					alignRight: false
+				)
+			}
+
+			if let rightText = caption.right, !rightText.isEmpty {
+				let font = CTFontCreateWithName("IBMPlexMono-Medium" as CFString, monoSize, nil)
+				drawLine(
+					rightText,
+					font: font,
+					color: secondaryInk,
+					kern: monoSize * 0.03,
+					in: ctx,
+					x: CGFloat(outW) - CGFloat(sideInset),
+					stripHeight: CGFloat(bottomPad),
+					alignRight: true
+				)
+			}
 		}
 
 		return ctx.makeImage()
+	}
+
+	private static func drawLine(
+		_ text: String,
+		font: CTFont,
+		color: CGColor,
+		kern: Double,
+		in ctx: CGContext,
+		x: CGFloat,
+		stripHeight: CGFloat,
+		alignRight: Bool
+	) {
+		let attrs: [NSAttributedString.Key: Any] = [
+			NSAttributedString.Key(kCTFontAttributeName as String): font,
+			NSAttributedString.Key(kCTForegroundColorAttributeName as String): color,
+			NSAttributedString.Key(kCTKernAttributeName as String): kern,
+		]
+		let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attrs))
+		var ascent: CGFloat = 0
+		var descent: CGFloat = 0
+		var leading: CGFloat = 0
+		let width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
+
+		let drawX = alignRight ? (x - width) : x
+		let drawY = (stripHeight - (ascent + descent)) / 2.0 + descent
+		ctx.textMatrix = .identity
+		ctx.textPosition = CGPoint(x: drawX, y: drawY)
+		CTLineDraw(line, ctx)
 	}
 
 	private static func backgroundColor(for style: ExportBorderStyle) -> (r: CGFloat, g: CGFloat, b: CGFloat) {
@@ -91,12 +150,21 @@ public enum ExportBorderRenderer {
 		}
 	}
 
-	private static func captionColor(for style: ExportBorderStyle, colorSpace: CGColorSpace) -> CGColor {
+	private static func primaryCaptionColor(for style: ExportBorderStyle, colorSpace: CGColorSpace) -> CGColor {
 		switch style {
 		case .obsidian:
-			CGColor(colorSpace: colorSpace, components: [0.78, 0.75, 0.70, 0.85])!
+			CGColor(colorSpace: colorSpace, components: [0.937, 0.914, 0.867, 0.78])!
 		case .none, .white, .warmPaper:
-			CGColor(colorSpace: colorSpace, components: [0.22, 0.20, 0.18, 0.78])!
+			CGColor(colorSpace: colorSpace, components: [0.14, 0.13, 0.12, 0.72])!
+		}
+	}
+
+	private static func secondaryCaptionColor(for style: ExportBorderStyle, colorSpace: CGColorSpace) -> CGColor {
+		switch style {
+		case .obsidian:
+			CGColor(colorSpace: colorSpace, components: [0.937, 0.914, 0.867, 0.48])!
+		case .none, .white, .warmPaper:
+			CGColor(colorSpace: colorSpace, components: [0.14, 0.13, 0.12, 0.48])!
 		}
 	}
 }
