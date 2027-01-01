@@ -89,6 +89,24 @@ public struct ExportSizePreset: Equatable, Hashable, Sendable {
 	]
 }
 
+public enum ExportBorderStyle: String, Codable, CaseIterable, Sendable, Identifiable {
+	case none
+	case white
+	case warmPaper
+	case obsidian
+
+	public var id: String { rawValue }
+
+	public var displayName: String {
+		switch self {
+		case .none: "None"
+		case .white: "White"
+		case .warmPaper: "Paper"
+		case .obsidian: "Dark"
+		}
+	}
+}
+
 public struct ExportSettings: Equatable, Codable, Sendable {
 	public static let sizeSteps: [Int?] = ExportSizePreset.all.map(\.maxLongEdge)
 
@@ -97,18 +115,24 @@ public struct ExportSettings: Equatable, Codable, Sendable {
 	public var quality: ExportQuality
 	public var maxLongEdge: Int?
 	public var removeLocation: Bool
+	public var borderStyle: ExportBorderStyle
+	public var includeExifCaption: Bool
 
 	public init(
 		scope: ExportScope = .current,
 		format: ExportFormat = .png,
 		quality: ExportQuality = .best,
 		maxLongEdge: Int? = nil,
-		removeLocation: Bool = false
+		removeLocation: Bool = false,
+		borderStyle: ExportBorderStyle = .none,
+		includeExifCaption: Bool = false
 	) {
 		self.scope = scope
 		self.format = format
 		self.quality = quality
 		self.maxLongEdge = maxLongEdge
 		self.removeLocation = removeLocation
+		self.borderStyle = borderStyle
+		self.includeExifCaption = includeExifCaption
 	}
 }

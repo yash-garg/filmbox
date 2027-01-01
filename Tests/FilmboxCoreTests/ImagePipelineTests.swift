@@ -216,6 +216,40 @@ private func writeSyntheticJPEG(to url: URL, width: Int = 120, height: Int = 80,
 	#expect(bgPx[0] < 80)
 }
 
+@Test func exportWithGalleryBorderExpandsDimensionsAndDrawsFrameColor() throws {
+	let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+	let outDir = dir.appendingPathComponent("Exports")
+	try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+	defer { try? FileManager.default.removeItem(at: dir) }
+
+	let srcURL = dir.appendingPathComponent("FRAME.jpg")
+	try writeSyntheticJPEG(to: srcURL, width: 200, height: 150, includeGPS: false)
+	let item = PhotoItem(
+		id: "FRAME", stem: "FRAME", sourceURL: srcURL, pairedJPEGURL: nil,
+		isRAW: false, captureDate: nil, pixelWidth: 150, pixelHeight: 200
+	)
+
+	let pipeline = ImagePipeline()
+	let settings = ExportSettings(
+		scope: .current,
+		format: .png,
+		quality: .best,
+		maxLongEdge: nil,
+		removeLocation: false,
+		borderStyle: .warmPaper,
+		includeExifCaption: true
+	)
+	let outURL = try pipeline.export(item: item, edit: .default, settings: settings, toDirectory: outDir)
+	let outCI = try #require(CIImage(contentsOf: outURL))
+	#expect(outCI.extent.width > 150)
+	#expect(outCI.extent.height > 200)
+
+	let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+	let corner = samplePixel(pipeline: pipeline, image: outCI, x: 2, y: 2, colorSpace: colorSpace)
+	// Warm paper (#F2ECE1) -> bright warm cream
+	#expect(corner[0] > 230 && corner[1] > 225 && corner[2] > 215)
+}
+
 private func samplePixel(pipeline: ImagePipeline, image: CIImage, x: Int, y: Int, colorSpace: CGColorSpace) -> [UInt8] {
 	var pixel = [UInt8](repeating: 0, count: 4)
 	pipeline.context.render(

@@ -105,8 +105,8 @@ public extension ImagePipeline {
 			removeLocation: settings.removeLocation
 		)
 
-		// HDR Gain-Map export for JPEG & HEIF when HDR is enabled
-		if edit.hdrEnabled, settings.format == .jpeg || settings.format == .heif {
+		// HDR Gain-Map export for JPEG & HEIF when HDR is enabled (without gallery border)
+		if edit.hdrEnabled, settings.borderStyle == .none, settings.format == .jpeg || settings.format == .heif {
 			var sdrEdit = edit
 			sdrEdit.hdrEnabled = false
 			let sdrBase = loadBaseImageWithStatus(for: item, edit: sdrEdit, maxLongEdge: nil)
@@ -132,11 +132,30 @@ public extension ImagePipeline {
 			return finalURL
 		}
 
-		guard let cgImage = context.createCGImage(rendered, from: rendered.extent, format: .RGBA8, colorSpace: outputSpace) else {
+		guard var cgImage = context.createCGImage(rendered, from: rendered.extent, format: .RGBA8, colorSpace: outputSpace) else {
 			throw ImagePipelineError.failedToRenderCGImage
 		}
 
-		var finalMeta = metadata
+		if settings.borderStyle != .none {
+			let caption: String? = settings.includeExifCaption
+				? ExportBorderRenderer.captionText(for: PhotoMetadata.read(for: item))
+				: nil
+			if let framed = ExportBorderRenderer.apply(
+				to: cgImage,
+				style: settings.borderStyle,
+				caption: caption,
+				colorSpace: outputSpace
+			) {
+				cgImage = framed
+			}
+		}
+
+		var finalMeta = sanitizedMetadata(
+			from: item.sourceURL,
+			outputWidth: cgImage.width,
+			outputHeight: cgImage.height,
+			removeLocation: settings.removeLocation
+		)
 		if settings.format.supportsQuality {
 			finalMeta[kCGImageDestinationLossyCompressionQuality] = settings.quality.compressionFactor
 		}
