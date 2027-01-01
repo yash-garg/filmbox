@@ -70,7 +70,6 @@ struct MainView: View {
 		}
 		.onAppear {
 			installSpaceHoldMonitor()
-			state.updater.checkIfDueOnLaunch()
 		}
 		.onDisappear {
 			if let monitor = spaceMonitor {
@@ -182,30 +181,25 @@ struct MainView: View {
 
 	@ViewBuilder
 	private var updateHeaderBar: some View {
-		switch state.updater.state {
-		case .idle, .checking:
-			EmptyView()
-		case let .available(release):
+		if let version = state.updater.availableVersion, !state.updater.isBannerDismissed {
 			HStack(spacing: ToolboxTheme.s3) {
 				Circle()
 					.fill(ToolboxTheme.paper)
 					.frame(width: 6, height: 6)
 
-				Text("New nightly build available")
+				Text("Update available")
 					.font(ToolboxTheme.small.weight(.semibold))
 					.foregroundStyle(ToolboxTheme.text)
 
-				if let sha = release.shortSHA {
-					Text(sha)
-						.font(ToolboxTheme.monoSmall)
-						.foregroundStyle(ToolboxTheme.dim)
-						.padding(.horizontal, 6)
-						.padding(.vertical, 2)
-						.background(
-							RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous)
-								.fill(ToolboxTheme.raised)
-						)
-				}
+				Text(version)
+					.font(ToolboxTheme.monoSmall)
+					.foregroundStyle(ToolboxTheme.dim)
+					.padding(.horizontal, 6)
+					.padding(.vertical, 2)
+					.background(
+						RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous)
+							.fill(ToolboxTheme.raised)
+					)
 
 				Spacer()
 
@@ -214,79 +208,17 @@ struct MainView: View {
 					role: .ghost,
 					compact: true
 				) {
-					state.updater.dismissUpdate()
+					state.updater.dismissBanner()
 				}
 
 				ToolboxButton(
-					title: "Update & Relaunch",
+					title: "Update…",
 					systemImage: "arrow.down.circle",
 					role: .secondary,
 					compact: true,
 					isActive: true
 				) {
-					state.installAvailableUpdate()
-				}
-			}
-			.padding(.horizontal, ToolboxTheme.s4)
-			.frame(height: 40)
-			.background(ToolboxTheme.surface)
-			.overlay(alignment: .bottom) {
-				Rectangle().fill(ToolboxTheme.line).frame(height: 1)
-			}
-		case let .downloading(_, progress):
-			HStack(spacing: ToolboxTheme.s3) {
-				ProgressView()
-					.controlSize(.small)
-				Text("Downloading update…")
-					.font(ToolboxTheme.small.weight(.semibold))
-					.foregroundStyle(ToolboxTheme.text)
-				Text("\(Int((progress * 100).rounded()))%")
-					.font(ToolboxTheme.monoSmall)
-					.foregroundStyle(ToolboxTheme.dim)
-				Spacer()
-				GeometryReader { geo in
-					ZStack(alignment: .leading) {
-						Capsule().fill(ToolboxTheme.raised)
-						Capsule()
-							.fill(ToolboxTheme.paper)
-							.frame(width: max(4, geo.size.width * progress))
-					}
-				}
-				.frame(width: 140, height: 4)
-			}
-			.padding(.horizontal, ToolboxTheme.s4)
-			.frame(height: 40)
-			.background(ToolboxTheme.surface)
-			.overlay(alignment: .bottom) {
-				Rectangle().fill(ToolboxTheme.line).frame(height: 1)
-			}
-		case .installing:
-			HStack(spacing: ToolboxTheme.s3) {
-				ProgressView()
-					.controlSize(.small)
-				Text("Verifying & installing update… Filmbox will relaunch shortly.")
-					.font(ToolboxTheme.small.weight(.semibold))
-					.foregroundStyle(ToolboxTheme.text)
-				Spacer()
-			}
-			.padding(.horizontal, ToolboxTheme.s4)
-			.frame(height: 40)
-			.background(ToolboxTheme.surface)
-			.overlay(alignment: .bottom) {
-				Rectangle().fill(ToolboxTheme.line).frame(height: 1)
-			}
-		case let .failed(message):
-			HStack(spacing: ToolboxTheme.s3) {
-				Text(message)
-					.font(ToolboxTheme.small)
-					.foregroundStyle(ToolboxTheme.text)
-					.lineLimit(1)
-				Spacer()
-				ToolboxButton(title: "Retry", role: .secondary, compact: true) {
-					state.checkForUpdates(userInitiated: true)
-				}
-				ToolboxButton(title: "Dismiss", role: .ghost, compact: true) {
-					state.updater.dismissUpdate()
+					state.checkForUpdates()
 				}
 			}
 			.padding(.horizontal, ToolboxTheme.s4)

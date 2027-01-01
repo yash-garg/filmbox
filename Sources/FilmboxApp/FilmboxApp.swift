@@ -43,9 +43,9 @@ struct FilmboxApp: App {
 		.commands {
 			CommandGroup(after: .appInfo) {
 				Button("Check for Updates…") {
-					appState.checkForUpdates(userInitiated: true)
+					appState.checkForUpdates()
 				}
-				.disabled(appState.updater.isBusy)
+				.disabled(!appState.updater.canCheckForUpdates)
 			}
 
 			CommandGroup(replacing: .newItem) {

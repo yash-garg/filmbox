@@ -12,10 +12,11 @@ BIN_PATH="$BIN_DIR/FilmboxApp"
 BUNDLE_PATH="$ROOT/build/Filmbox.app"
 CONTENTS="$BUNDLE_PATH/Contents"
 MACOS_DIR="$CONTENTS/MacOS"
+FRAMEWORKS_DIR="$CONTENTS/Frameworks"
 RESOURCES_DIR="$CONTENTS/Resources"
 
 rm -rf "$BUNDLE_PATH"
-mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
+mkdir -p "$MACOS_DIR" "$FRAMEWORKS_DIR" "$RESOURCES_DIR"
 
 cp "$BIN_PATH" "$MACOS_DIR/Filmbox"
 chmod +x "$MACOS_DIR/Filmbox"
@@ -23,15 +24,30 @@ chmod +x "$MACOS_DIR/Filmbox"
 cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
 cp "$ROOT/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
 
-# Stamp current git commit & UTC build date into the packaged Info.plist for in-app update checks
-BUILD_COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
-BUILD_DATE="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-if [ -n "$BUILD_COMMIT" ]; then
-  /usr/libexec/PlistBuddy -c "Add :FilmboxBuildCommit string $BUILD_COMMIT" "$CONTENTS/Info.plist" 2>/dev/null \
-    || /usr/libexec/PlistBuddy -c "Set :FilmboxBuildCommit $BUILD_COMMIT" "$CONTENTS/Info.plist"
+# Stamp monotonic CFBundleVersion (git commit count) & optional short version for Sparkle
+BUILD_NUMBER="$(git -C "$ROOT" rev-list --count HEAD 2>/dev/null || echo 1)"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$CONTENTS/Info.plist"
+if [ -n "${FILMBOX_SHORT_VERSION:-}" ]; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $FILMBOX_SHORT_VERSION" "$CONTENTS/Info.plist"
 fi
-/usr/libexec/PlistBuddy -c "Add :FilmboxBuildDate string $BUILD_DATE" "$CONTENTS/Info.plist" 2>/dev/null \
-  || /usr/libexec/PlistBuddy -c "Set :FilmboxBuildDate $BUILD_DATE" "$CONTENTS/Info.plist"
+
+# Embed Sparkle.framework (preserving symlinks)
+SPARKLE_SRC=""
+for candidate in \
+  "$BIN_DIR/Sparkle.framework" \
+  "$ROOT/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
+do
+  if [ -d "$candidate" ]; then
+    SPARKLE_SRC="$candidate"
+    break
+  fi
+done
+
+if [ -z "$SPARKLE_SRC" ]; then
+  echo "error: Sparkle.framework not found in $BIN_DIR or .build/artifacts" >&2
+  exit 1
+fi
+cp -R "$SPARKLE_SRC" "$FRAMEWORKS_DIR/Sparkle.framework"
 
 # Copy SwiftPM resource bundles (fonts + bundled 3D .cube LUTs)
 for res in "$BIN_DIR"/*.bundle; do
@@ -49,4 +65,4 @@ for required in Filmbox_FilmboxApp.bundle Filmbox_FilmboxCore.bundle; do
 done
 
 codesign --force --deep --sign - "$BUNDLE_PATH" >/dev/null 2>&1 || true
-echo "Bundled: $BUNDLE_PATH"
+echo "Bundled: $BUNDLE_PATH (build $BUILD_NUMBER)"

@@ -17,6 +17,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Check Swift version
         run: swift --version
@@ -28,10 +30,49 @@ jobs:
         run: |
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
             VERSION="${GITHUB_REF_NAME#v}"
+            export FILMBOX_SHORT_VERSION="$VERSION"
           else
             VERSION="nightly"
+            SHORT_SHA="$(git rev-parse --short HEAD)"
+            export FILMBOX_SHORT_VERSION="0.1.0-${SHORT_SHA}"
           fi
           bash scripts/package-dmg.sh "$VERSION"
+
+      - name: Generate Sparkle appcast.xml
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          SPARKLE_EDDSA_KEY: ${{ secrets.SPARKLE_EDDSA_KEY }}
+        run: |
+          DMG_PATH="build/Filmbox-nightly-macos-arm64.dmg"
+          BUILD_NUMBER="$(git rev-list --count HEAD)"
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          SHORT_VERSION="0.1.0-${SHORT_SHA}"
+          DMG_LENGTH="$(stat -f%z "$DMG_PATH")"
+          PUB_DATE="$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")"
+          DOWNLOAD_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/nightly/Filmbox-nightly-macos-arm64.dmg"
+
+          SIGN_BIN=".build/artifacts/sparkle/Sparkle/bin/sign_update"
+          ED_SIGNATURE="$(printf '%s' "$SPARKLE_EDDSA_KEY" | "$SIGN_BIN" --ed-key-file - -p "$DMG_PATH")"
+
+          cat > build/appcast.xml <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/">
+            <channel>
+              <title>Filmbox Nightly</title>
+              <link>https://github.com/${GITHUB_REPOSITORY}/releases/tag/nightly</link>
+              <description>Automated nightly builds of Filmbox for macOS.</description>
+              <language>en</language>
+              <item>
+                <title>Filmbox ${SHORT_VERSION}</title>
+                <pubDate>${PUB_DATE}</pubDate>
+                <sparkle:version>${BUILD_NUMBER}</sparkle:version>
+                <sparkle:shortVersionString>${SHORT_VERSION}</sparkle:shortVersionString>
+                <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+                <enclosure url="${DOWNLOAD_URL}" length="${DMG_LENGTH}" type="application/octet-stream" sparkle:edSignature="${ED_SIGNATURE}" />
+              </item>
+            </channel>
+          </rss>
+          EOF
 
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4
@@ -40,6 +81,7 @@ jobs:
           path: |
             build/*.dmg
             build/SHA256SUMS.txt
+            build/appcast.xml
 
       - name: Update Nightly Release (on main)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -54,9 +96,9 @@ jobs:
           NOTES="Automated rolling build from \`main\` (\`${{ github.sha }}\`)."
           if gh release view nightly >/dev/null 2>&1; then
             gh release edit nightly --title "Nightly Build" --notes "$NOTES" --prerelease
-            gh release upload nightly build/*.dmg build/SHA256SUMS.txt --clobber
+            gh release upload nightly build/*.dmg build/SHA256SUMS.txt build/appcast.xml --clobber
           else
-            gh release create nightly build/*.dmg build/SHA256SUMS.txt \
+            gh release create nightly build/*.dmg build/SHA256SUMS.txt build/appcast.xml \
               --title "Nightly Build" \
               --notes "$NOTES" \
               --prerelease

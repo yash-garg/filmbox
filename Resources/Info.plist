@@ -30,6 +30,14 @@
   <true/>
   <key>NSRequiresAquaSystemAppearance</key>
   <false/>
+  <key>SUFeedURL</key>
+  <string>https://github.com/yash-garg/filmbox/releases/download/nightly/appcast.xml</string>
+  <key>SUPublicEDKey</key>
+  <string>LNqaQCHRWCGVcYAX7kCfrM6Odd3r1wisUZL3FKnAysw=</string>
+  <key>SUEnableAutomaticChecks</key>
+  <true/>
+  <key>SUScheduledCheckInterval</key>
+  <integer>86400</integer>
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>

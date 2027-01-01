@@ -24,7 +24,7 @@ final class AppState {
 	// Core services
 	let pipeline: ImagePipeline
 	let cache: ThumbnailCache
-	let updater = AppUpdater()
+	let updater = SparkleUpdater()
 
 	// Workspace & session state
 	var folderURL: URL?
@@ -109,6 +109,9 @@ final class AppState {
 		cache = ThumbnailCache(pipeline: pipeline)
 		recentFolders = Self.loadRecentFolders()
 		customLooks = CustomLUTStore.listCustomLooks()
+		updater.onWillRelaunch = { [weak self] in
+			self?.flushPendingSidecarSave()
+		}
 	}
 
 	var allLooks: [LookID] {
@@ -158,16 +161,8 @@ final class AppState {
 
 	// MARK: - Transient Feedback
 
-	func checkForUpdates(userInitiated: Bool) {
-		updater.checkForUpdates(userInitiated: userInitiated) { [weak self] in
-			self?.showTransientBanner("Filmbox is up to date")
-		}
-	}
-
-	func installAvailableUpdate() {
-		updater.installAvailableUpdate { [weak self] in
-			self?.flushPendingSidecarSave()
-		}
+	func checkForUpdates() {
+		updater.checkForUpdates()
 	}
 
 	func showTransientBanner(_ message: String) {
