@@ -241,7 +241,8 @@ private func writeSyntheticJPEG(to url: URL, width: Int = 120, height: Int = 80,
 	)
 	let outURL = try pipeline.export(item: item, edit: .default, settings: settings, toDirectory: outDir)
 	let outCI = try #require(CIImage(contentsOf: outURL))
-	#expect(outCI.extent.width > 150)
+	// Bottom-only strip keeps width identical and adds bottom bar height
+	#expect(outCI.extent.width == 150)
 	#expect(outCI.extent.height > 200)
 
 	let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))

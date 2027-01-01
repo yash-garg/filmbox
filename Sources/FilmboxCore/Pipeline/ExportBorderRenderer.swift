@@ -26,12 +26,13 @@ public enum ExportBorderRenderer {
 		let imgW = image.width
 		let imgH = image.height
 		let shortEdge = Double(min(imgW, imgH))
-		let sidePad = max(16, Int((shortEdge * 0.048).rounded()))
 		let hasCaption = (caption?.isEmpty == false)
-		let bottomPad = hasCaption ? max(sidePad * 2, Int((shortEdge * 0.105).rounded())) : sidePad
+		let bottomPad = hasCaption
+			? max(44, Int((shortEdge * 0.10).rounded()))
+			: max(28, Int((shortEdge * 0.065).rounded()))
 
-		let outW = imgW + sidePad * 2
-		let outH = imgH + sidePad + bottomPad
+		let outW = imgW
+		let outH = imgH + bottomPad
 
 		guard let ctx = CGContext(
 			data: nil,
@@ -45,18 +46,18 @@ public enum ExportBorderRenderer {
 			return nil
 		}
 
-		// Fill gallery frame background
+		// Fill bottom strip background
 		let bg = backgroundColor(for: style)
 		ctx.setFillColor(red: bg.r, green: bg.g, blue: bg.b, alpha: 1.0)
 		ctx.fill(CGRect(x: 0, y: 0, width: outW, height: outH))
 
-		// Draw photo cleanly above bottom margin (CoreGraphics origin is bottom-left)
-		let photoRect = CGRect(x: sidePad, y: bottomPad, width: imgW, height: imgH)
+		// Draw photo full-bleed on top, left, and right above the bottom strip
+		let photoRect = CGRect(x: 0, y: bottomPad, width: imgW, height: imgH)
 		ctx.draw(image, in: photoRect)
 
-		// Optional centered EXIF caption in bottom margin
+		// Optional centered EXIF caption in bottom strip
 		if let caption, !caption.isEmpty {
-			let fontSize = max(12.0, min(42.0, Double(bottomPad) * 0.24))
+			let fontSize = max(12.0, min(42.0, Double(bottomPad) * 0.25))
 			let font = CTFontCreateWithName("IBMPlexMono-Medium" as CFString, fontSize, nil)
 			let textColor = captionColor(for: style, colorSpace: colorSpace)
 			let attrs: [NSAttributedString.Key: Any] = [
@@ -71,10 +72,11 @@ public enum ExportBorderRenderer {
 			var leading: CGFloat = 0
 			let lineWidth = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
 
+			let sideInset = max(16.0, Double(imgW) * 0.04)
 			let textX = (CGFloat(outW) - lineWidth) / 2.0
 			let textY = (CGFloat(bottomPad) - (ascent + descent)) / 2.0 + descent
 			ctx.textMatrix = .identity
-			ctx.textPosition = CGPoint(x: max(CGFloat(sidePad), textX), y: textY)
+			ctx.textPosition = CGPoint(x: max(CGFloat(sideInset), textX), y: textY)
 			CTLineDraw(line, ctx)
 		}
 
