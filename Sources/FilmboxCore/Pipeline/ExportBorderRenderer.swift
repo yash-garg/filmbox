@@ -44,10 +44,7 @@ public enum ExportBorderRenderer {
 		let imgW = image.width
 		let imgH = image.height
 		let shortEdge = Double(min(imgW, imgH))
-		let hasCaption = !(caption?.isEmpty ?? true)
-		let bottomPad = hasCaption
-			? max(44, Int((shortEdge * 0.068).rounded()))
-			: max(28, Int((shortEdge * 0.055).rounded()))
+		let bottomPad = max(60, Int((shortEdge * 0.095).rounded()))
 
 		let outW = imgW
 		let outH = imgH + bottomPad
@@ -75,9 +72,9 @@ public enum ExportBorderRenderer {
 
 		// Quiet Corner Split EXIF strip (left: camera · lens, right: exposure specs)
 		if let caption, !caption.isEmpty {
-			let sideInset = max(20.0, Double(imgW) * 0.030)
-			let sansSize = max(11.0, min(36.0, Double(bottomPad) * 0.23))
-			let monoSize = max(10.5, min(33.0, Double(bottomPad) * 0.21))
+			let sideInset = max(24.0, Double(imgW) * 0.032)
+			let sansSize = max(13.0, min(48.0, Double(bottomPad) * 0.26))
+			let monoSize = max(12.0, min(44.0, Double(bottomPad) * 0.23))
 
 			let primaryInk = primaryCaptionColor(for: style, colorSpace: colorSpace)
 			let secondaryInk = secondaryCaptionColor(for: style, colorSpace: colorSpace)

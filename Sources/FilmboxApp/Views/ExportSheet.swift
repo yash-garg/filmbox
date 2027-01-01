@@ -155,9 +155,9 @@ struct ExportSheet: View {
 				)
 			}
 
-			// Gallery frame
+			// Gallery EXIF bottom strip
 			VStack(alignment: .leading, spacing: ToolboxTheme.s2) {
-				SectionLabel("Frame")
+				SectionLabel("EXIF Strip")
 				ToolboxSegmented(
 					options: ExportBorderStyle.allCases,
 					selection: $state.exportSettings.borderStyle,
@@ -167,30 +167,8 @@ struct ExportSheet: View {
 				)
 			}
 
-			// Grouped options card: EXIF caption (when framed) + Remove location + Save destination
+			// Grouped options card: Remove location + Save destination
 			VStack(spacing: 0) {
-				if state.exportSettings.borderStyle != .none {
-					HStack(alignment: .center, spacing: ToolboxTheme.s3) {
-						VStack(alignment: .leading, spacing: 2) {
-							Text("EXIF caption")
-								.font(ToolboxTheme.body)
-								.foregroundStyle(ToolboxTheme.text)
-							Text("Prints camera & exposure along the bottom frame")
-								.font(ToolboxTheme.small)
-								.foregroundStyle(ToolboxTheme.dim)
-						}
-						Spacer()
-						ToolboxSwitch(isOn: $state.exportSettings.includeExifCaption)
-					}
-					.padding(.horizontal, ToolboxTheme.s3)
-					.padding(.vertical, 10)
-
-					Rectangle()
-						.fill(ToolboxTheme.line)
-						.frame(height: 1)
-						.padding(.horizontal, ToolboxTheme.s3)
-				}
-
 				HStack(alignment: .center, spacing: ToolboxTheme.s3) {
 					VStack(alignment: .leading, spacing: 2) {
 						Text("Remove location")
