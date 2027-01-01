@@ -28,7 +28,7 @@ public enum ExportBorderRenderer {
 		if let iso = metadata.iso { rightItems.append(iso) }
 
 		return ExportCaptionParts(
-			left: leftItems.isEmpty ? nil : leftItems.joined(separator: "  ·  "),
+			left: leftItems.isEmpty ? nil : leftItems.joined(separator: "   "),
 			right: rightItems.isEmpty ? nil : rightItems.joined(separator: "   ")
 		)
 	}
@@ -150,18 +150,13 @@ public enum ExportBorderRenderer {
 	private static func primaryCaptionColor(for style: ExportBorderStyle, colorSpace: CGColorSpace) -> CGColor {
 		switch style {
 		case .obsidian:
-			CGColor(colorSpace: colorSpace, components: [0.937, 0.914, 0.867, 0.78])!
+			CGColor(colorSpace: colorSpace, components: [0.937, 0.914, 0.867, 0.84])!
 		case .none, .white, .warmPaper:
-			CGColor(colorSpace: colorSpace, components: [0.14, 0.13, 0.12, 0.72])!
+			CGColor(colorSpace: colorSpace, components: [0.14, 0.13, 0.12, 0.80])!
 		}
 	}
 
 	private static func secondaryCaptionColor(for style: ExportBorderStyle, colorSpace: CGColorSpace) -> CGColor {
-		switch style {
-		case .obsidian:
-			CGColor(colorSpace: colorSpace, components: [0.937, 0.914, 0.867, 0.48])!
-		case .none, .white, .warmPaper:
-			CGColor(colorSpace: colorSpace, components: [0.14, 0.13, 0.12, 0.48])!
-		}
+		primaryCaptionColor(for: style, colorSpace: colorSpace)
 	}
 }
