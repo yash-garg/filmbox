@@ -42,6 +42,11 @@ private func makePhoto(_ stem: String) -> PhotoItem {
 	#expect(session.selectedID == "DSC004")
 	#expect(session.items(for: .current).map(\.id) == ["DSC001", "DSC002", "DSC003", "DSC004"])
 
+	// Shift-click back to DSC002 shrinks range around original anchor DSC001
+	session.selectRange(to: "DSC002")
+	#expect(session.selectedID == "DSC002")
+	#expect(session.items(for: .current).map(\.id) == ["DSC001", "DSC002"])
+
 	// Plain click resets to single selection
 	session.selectSingle(id: "DSC002")
 	#expect(session.selectedCount == 1)
@@ -50,4 +55,12 @@ private func makePhoto(_ stem: String) -> PhotoItem {
 	// Select all visible
 	session.selectAllVisible()
 	#expect(session.selectedCount == 4)
+
+	// Filtering + reconcileSelection excludes hidden photos from export
+	session.updateEdit(for: "DSC002", recordUndo: false) { $0.kept = true }
+	session.filter = .kept
+	#expect(session.items(for: .current).map(\.id) == ["DSC002"])
+	let activeChanged = session.reconcileSelection()
+	#expect(!activeChanged)
+	#expect(session.selectedIDs == ["DSC002"])
 }

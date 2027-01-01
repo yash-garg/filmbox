@@ -355,18 +355,8 @@ struct LightInspector: View {
 
 	// MARK: - Section State & Summaries
 
-	private var isToneModified: Bool {
-		abs(light.exposure) > 0.001
-			|| abs(light.contrast) > 0.01
-			|| abs(light.highlights) > 0.01
-			|| abs(light.shadows) > 0.01
-			|| abs(light.whites) > 0.01
-			|| abs(light.blacks) > 0.01
-	}
-
-	private var toneSummary: String? {
-		guard !toneOpen, isToneModified else { return nil }
-		let active = [
+	private var activeToneLabels: [String] {
+		[
 			abs(light.exposure) > 0.001 ? String(format: "%+.2f EV", light.exposure) : nil,
 			abs(light.contrast) > 0.01 ? "C \(signedInt(light.contrast))" : nil,
 			abs(light.highlights) > 0.01 ? "H \(signedInt(light.highlights))" : nil,
@@ -374,8 +364,15 @@ struct LightInspector: View {
 			abs(light.whites) > 0.01 ? "W \(signedInt(light.whites))" : nil,
 			abs(light.blacks) > 0.01 ? "B \(signedInt(light.blacks))" : nil,
 		].compactMap(\.self)
-		if active.count == 1 { return active[0] }
-		return "\(active.count) edited"
+	}
+
+	private var isToneModified: Bool {
+		!activeToneLabels.isEmpty
+	}
+
+	private var toneSummary: String? {
+		guard !toneOpen, !activeToneLabels.isEmpty else { return nil }
+		return activeToneLabels.count == 1 ? activeToneLabels[0] : "\(activeToneLabels.count) edited"
 	}
 
 	private var isWhiteBalanceModified: Bool {
@@ -391,25 +388,23 @@ struct LightInspector: View {
 		return "\(signedInt(light.warmth)) / \(signedInt(light.tint))"
 	}
 
-	private var isColorDetailModified: Bool {
-		abs(light.vibrance) > 0.01
-			|| abs(light.saturation) > 0.01
-			|| abs(light.clarity) > 0.01
-			|| abs(light.sharpness) > 0.01
-			|| abs(light.vignette) > 0.01
-	}
-
-	private var colorDetailSummary: String? {
-		guard !colorOpen, isColorDetailModified else { return nil }
-		let active = [
+	private var activeColorDetailLabels: [String] {
+		[
 			abs(light.vibrance) > 0.01 ? "Vib \(signedInt(light.vibrance))" : nil,
 			abs(light.saturation) > 0.01 ? "Sat \(signedInt(light.saturation))" : nil,
 			abs(light.clarity) > 0.01 ? "Clr \(signedInt(light.clarity))" : nil,
 			abs(light.sharpness) > 0.01 ? "Shp \(Int(light.sharpness.rounded()))" : nil,
 			abs(light.vignette) > 0.01 ? "Vig \(signedInt(light.vignette))" : nil,
 		].compactMap(\.self)
-		if active.count == 1 { return active[0] }
-		return "\(active.count) edited"
+	}
+
+	private var isColorDetailModified: Bool {
+		!activeColorDetailLabels.isEmpty
+	}
+
+	private var colorDetailSummary: String? {
+		guard !colorOpen, !activeColorDetailLabels.isEmpty else { return nil }
+		return activeColorDetailLabels.count == 1 ? activeColorDetailLabels[0] : "\(activeColorDetailLabels.count) edited"
 	}
 
 	private var isSubjectModified: Bool {
@@ -529,7 +524,7 @@ private struct LightSectionCard<Content: View>: View {
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: 0) {
-			HStack(spacing: 0) {
+			ZStack(alignment: .trailing) {
 				Button {
 					withAnimation(.easeOut(duration: 0.16)) {
 						isExpanded.toggle()
@@ -562,7 +557,7 @@ private struct LightSectionCard<Content: View>: View {
 						}
 					}
 					.padding(.leading, ToolboxTheme.s3)
-					.padding(.trailing, isModified && onReset != nil ? ToolboxTheme.s2 : ToolboxTheme.s3)
+					.padding(.trailing, isModified && onReset != nil ? ToolboxTheme.s3 + 30 : ToolboxTheme.s3)
 					.frame(maxWidth: .infinity, maxHeight: .infinity)
 					.contentShape(Rectangle())
 				}

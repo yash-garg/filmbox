@@ -42,6 +42,7 @@ public struct PhotoSessionState: Sendable {
 	public var histories: [String: PhotoHistory]
 	public var selectedID: String?
 	public var selectedIDs: Set<String>
+	public var selectionAnchorID: String?
 	public var filter: PhotoFilter = .all
 	public var copiedLook: CopiedLook?
 
@@ -59,6 +60,7 @@ public struct PhotoSessionState: Sendable {
 		let initialID = selectedID ?? items.first?.id
 		self.selectedID = initialID
 		selectedIDs = initialID.map { [$0] } ?? []
+		selectionAnchorID = initialID
 	}
 
 	public var visibleItems: [PhotoItem] {
@@ -86,12 +88,15 @@ public struct PhotoSessionState: Sendable {
 	}
 
 	public var selectedItems: [PhotoItem] {
+		let visible = visibleItems
 		let ids = selectedIDs
 		if !ids.isEmpty {
-			let matched = items.filter { ids.contains($0.id) }
+			let matched = visible.filter { ids.contains($0.id) }
 			if !matched.isEmpty { return matched }
 		}
-		if let item = selectedItem { return [item] }
+		if let id = selectedID, let item = visible.first(where: { $0.id == id }) {
+			return [item]
+		}
 		return []
 	}
 
@@ -102,6 +107,7 @@ public struct PhotoSessionState: Sendable {
 	public mutating func selectSingle(id: String) {
 		selectedID = id
 		selectedIDs = [id]
+		selectionAnchorID = id
 	}
 
 	public mutating func toggleSelection(id: String) {
@@ -112,26 +118,31 @@ public struct PhotoSessionState: Sendable {
 				selectedID = visibleItems.first(where: { selectedIDs.contains($0.id) })?.id
 					?? items.first(where: { selectedIDs.contains($0.id) })?.id
 			}
+			if selectionAnchorID == id {
+				selectionAnchorID = selectedID
+			}
 		} else {
 			if let current = selectedID, selectedIDs.isEmpty {
 				selectedIDs.insert(current)
 			}
 			selectedIDs.insert(id)
 			selectedID = id
+			selectionAnchorID = id
 		}
 	}
 
 	public mutating func selectRange(to id: String) {
 		let list = visibleItems
-		guard let targetIdx = list.firstIndex(where: { $0.id == id }), let anchorID = selectedID, let anchorIdx = list.firstIndex(where: { $0.id == anchorID }) else {
+		guard let targetIdx = list.firstIndex(where: { $0.id == id }),
+		      let anchorID = selectionAnchorID ?? selectedID,
+		      let anchorIdx = list.firstIndex(where: { $0.id == anchorID })
+		else {
 			selectSingle(id: id)
 			return
 		}
 		let lower = min(anchorIdx, targetIdx)
 		let upper = max(anchorIdx, targetIdx)
-		for item in list[lower ... upper] {
-			selectedIDs.insert(item.id)
-		}
+		selectedIDs = Set(list[lower ... upper].map(\.id))
 		selectedID = id
 	}
 
@@ -141,15 +152,42 @@ public struct PhotoSessionState: Sendable {
 		selectedIDs = Set(list.map(\.id))
 		if selectedID == nil || !selectedIDs.contains(selectedID!) {
 			selectedID = list.first?.id
+			selectionAnchorID = selectedID
 		}
 	}
 
 	public mutating func clearMultiSelection() {
 		if let current = selectedID {
 			selectedIDs = [current]
+			selectionAnchorID = current
 		} else {
 			selectedIDs = []
+			selectionAnchorID = nil
 		}
+	}
+
+	@discardableResult
+	public mutating func reconcileSelection() -> Bool {
+		let previousActive = selectedID
+		let visibleSet = Set(visibleItems.map(\.id))
+		selectedIDs = selectedIDs.intersection(visibleSet)
+
+		if let current = selectedID, visibleSet.contains(current) {
+			if selectedIDs.isEmpty {
+				selectedIDs = [current]
+			}
+			if let anchor = selectionAnchorID, !visibleSet.contains(anchor) {
+				selectionAnchorID = current
+			}
+		} else if let firstID = visibleItems.first?.id {
+			selectSingle(id: firstID)
+		} else {
+			selectedID = nil
+			selectedIDs = []
+			selectionAnchorID = nil
+		}
+
+		return selectedID != previousActive
 	}
 
 	public var selectedIndexInVisible: Int? {

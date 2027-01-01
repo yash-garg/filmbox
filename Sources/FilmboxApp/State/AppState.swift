@@ -161,10 +161,6 @@ final class AppState {
 
 	// MARK: - Transient Feedback
 
-	func checkForUpdates() {
-		updater.checkForUpdates()
-	}
-
 	func showTransientBanner(_ message: String) {
 		errorBanner = message
 		Task { [weak self] in

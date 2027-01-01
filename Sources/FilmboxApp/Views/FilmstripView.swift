@@ -1,4 +1,3 @@
-import AppKit
 import FilmboxCore
 import SwiftUI
 
@@ -101,10 +100,9 @@ struct FilmstripView: View {
 									hasEdits: edit.hasEdits,
 									cache: state.cache
 								) {
-									let flags = NSEvent.modifierFlags
-									if flags.contains(.command) {
+									if SystemPanels.isCommandPressed {
 										state.togglePhotoSelection(id: item.id)
-									} else if flags.contains(.shift) {
+									} else if SystemPanels.isShiftPressed {
 										state.selectPhotoRange(to: item.id)
 									} else {
 										state.selectPhoto(id: item.id)

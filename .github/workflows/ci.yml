@@ -81,7 +81,6 @@ jobs:
           path: |
             build/*.dmg
             build/SHA256SUMS.txt
-            build/appcast.xml
 
       - name: Update Nightly Release (on main)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

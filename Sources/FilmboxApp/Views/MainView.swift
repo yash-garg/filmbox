@@ -218,7 +218,7 @@ struct MainView: View {
 					compact: true,
 					isActive: true
 				) {
-					state.checkForUpdates()
+					state.updater.checkForUpdates()
 				}
 			}
 			.padding(.horizontal, ToolboxTheme.s4)

@@ -66,4 +66,12 @@ enum SystemPanels {
 		pb.setData(jpegData, forType: NSPasteboard.PasteboardType(UTType.jpeg.identifier))
 		return true
 	}
+
+	static var isCommandPressed: Bool {
+		NSEvent.modifierFlags.contains(.command)
+	}
+
+	static var isShiftPressed: Bool {
+		NSEvent.modifierFlags.contains(.shift)
+	}
 }

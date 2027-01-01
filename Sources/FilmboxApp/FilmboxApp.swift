@@ -43,7 +43,7 @@ struct FilmboxApp: App {
 		.commands {
 			CommandGroup(after: .appInfo) {
 				Button("Check for Updates…") {
-					appState.checkForUpdates()
+					appState.updater.checkForUpdates()
 				}
 				.disabled(!appState.updater.canCheckForUpdates)
 			}
@@ -119,7 +119,7 @@ struct FilmboxApp: App {
 					appState.selectAllVisiblePhotos()
 				}
 				.keyboardShortcut("a", modifiers: .command)
-				.disabled(appState.session.visibleItems.isEmpty || appState.showExportSheet)
+				.disabled(appState.session.visibleItems.isEmpty || appState.showExportSheet || appState.showHistoryPopover)
 
 				Divider()
 

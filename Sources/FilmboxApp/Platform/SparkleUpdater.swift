@@ -5,7 +5,7 @@ import Sparkle
 
 @MainActor
 @Observable
-final class SparkleUpdater: NSObject, SPUUpdaterDelegate {
+final class SparkleUpdater: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate {
 	var canCheckForUpdates: Bool = false
 	var availableVersion: String?
 	var isBannerDismissed: Bool = false
@@ -23,7 +23,7 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate {
 		let controller = SPUStandardUpdaterController(
 			startingUpdater: true,
 			updaterDelegate: self,
-			userDriverDelegate: nil
+			userDriverDelegate: self
 		)
 		self.controller = controller
 		canCheckForUpdates = controller.updater.canCheckForUpdates
@@ -44,15 +44,48 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate {
 		isBannerDismissed = true
 	}
 
-	// MARK: - SPUUpdaterDelegate
+	// MARK: - SPUStandardUserDriverDelegate (Gentle Scheduled Reminders)
 
-	nonisolated func updater(_: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
-		let version = item.displayVersionString
+	nonisolated var supportsGentleScheduledUpdateReminders: Bool {
+		true
+	}
+
+	nonisolated func standardUserDriverShouldHandleShowingScheduledUpdate(
+		_: SUAppcastItem,
+		andInImmediateFocus _: Bool
+	) -> Bool {
+		// Suppress Sparkle's modal popup on background checks; show Filmbox's in-app header bar instead
+		false
+	}
+
+	nonisolated func standardUserDriverWillHandleShowingUpdate(
+		_ handleShowingUpdate: Bool,
+		forUpdate update: SUAppcastItem,
+		state _: SPUUserUpdateState
+	) {
+		let version = update.displayVersionString
+		FilmboxLog.updater.info("Update available: \(version, privacy: .public) (modal=\(handleShowingUpdate))")
+		guard !handleShowingUpdate else { return }
 		Task { @MainActor [weak self] in
 			self?.availableVersion = version
 			self?.isBannerDismissed = false
 		}
 	}
+
+	nonisolated func standardUserDriverDidReceiveUserAttention(forUpdate _: SUAppcastItem) {
+		Task { @MainActor [weak self] in
+			self?.isBannerDismissed = true
+		}
+	}
+
+	nonisolated func standardUserDriverWillFinishUpdateSession() {
+		Task { @MainActor [weak self] in
+			self?.availableVersion = nil
+			self?.isBannerDismissed = false
+		}
+	}
+
+	// MARK: - SPUUpdaterDelegate
 
 	nonisolated func updaterDidNotFindUpdate(_: SPUUpdater) {
 		Task { @MainActor [weak self] in
@@ -61,8 +94,18 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate {
 	}
 
 	nonisolated func updaterWillRelaunchApplication(_: SPUUpdater) {
-		Task { @MainActor [weak self] in
-			self?.onWillRelaunch?()
+		FilmboxLog.updater.info("Sparkle relaunching application; flushing pending edits")
+		// Flush synchronously before Sparkle terminates the process
+		if Thread.isMainThread {
+			MainActor.assumeIsolated {
+				onWillRelaunch?()
+			}
+		} else {
+			DispatchQueue.main.sync {
+				MainActor.assumeIsolated {
+					onWillRelaunch?()
+				}
+			}
 		}
 	}
 }

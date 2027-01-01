@@ -64,5 +64,6 @@ for required in Filmbox_FilmboxApp.bundle Filmbox_FilmboxCore.bundle; do
   fi
 done
 
-codesign --force --deep --sign - "$BUNDLE_PATH" >/dev/null 2>&1 || true
+# Ad-hoc sign main app bundle without --deep so Sparkle 2's nested XPC/Updater.app signatures stay intact
+codesign --force --sign - "$BUNDLE_PATH"
 echo "Bundled: $BUNDLE_PATH (build $BUILD_NUMBER)"
