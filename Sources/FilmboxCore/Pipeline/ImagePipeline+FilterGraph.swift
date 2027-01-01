@@ -4,7 +4,13 @@ import CoreImage.CIFilterBuiltins
 import Foundation
 
 public extension ImagePipeline {
-	func render(baseImage: CIImage, isRAW: Bool, edit: PhotoEdit, applyCrop: Bool) -> CIImage {
+	func render(
+		baseImage: CIImage,
+		isRAW: Bool,
+		edit: PhotoEdit,
+		applyCrop: Bool,
+		subjectMask: CIImage? = nil
+	) -> CIImage {
 		var image = baseImage
 
 		if image.extent.origin != .zero {
@@ -14,6 +20,16 @@ public extension ImagePipeline {
 		// 0. Sensor/lens dust spot healing (in uncropped sensor space, before grading & grain)
 		if !edit.spots.isEmpty {
 			image = applySpotHeals(to: image, spots: edit.spots)
+		}
+
+		// 0.5 Smart Subject / Background exposure split (Vision foreground mask)
+		if edit.light.usesSubjectMask, let subjectMask {
+			image = applySubjectMask(
+				to: image,
+				mask: subjectMask,
+				subjectEV: edit.light.subjectExposure,
+				backgroundEV: edit.light.backgroundDim
+			)
 		}
 
 		// 1. Light & color adjustments
@@ -239,6 +255,46 @@ private extension ImagePipeline {
 			}
 		}
 		return image
+	}
+
+	func applySubjectMask(to image: CIImage, mask: CIImage, subjectEV: Double, backgroundEV: Double) -> CIImage {
+		let extent = image.extent
+		guard !extent.isEmpty, !mask.extent.isEmpty else { return image }
+
+		// Scale and softly feather the Vision mask to match image extent
+		let scaleX = extent.width / max(1, mask.extent.width)
+		let scaleY = extent.height / max(1, mask.extent.height)
+		let scaledMask = mask
+			.transformed(by: CGAffineTransform(translationX: -mask.extent.origin.x, y: -mask.extent.origin.y))
+			.transformed(by: CGAffineTransform(scaleX: scaleX, y: scaleY))
+			.clampedToExtent()
+
+		let feather = CIFilter.gaussianBlur()
+		feather.inputImage = scaledMask
+		feather.radius = Float(max(2.0, max(extent.width, extent.height) * 0.004))
+		guard let softMask = feather.outputImage?.cropped(to: extent) else { return image }
+
+		var subjectImg = image
+		if abs(subjectEV) > 0.005 {
+			let f = CIFilter.exposureAdjust()
+			f.inputImage = image
+			f.ev = Float(subjectEV)
+			if let out = f.outputImage { subjectImg = out }
+		}
+
+		var backgroundImg = image
+		if abs(backgroundEV) > 0.005 {
+			let f = CIFilter.exposureAdjust()
+			f.inputImage = image
+			f.ev = Float(backgroundEV)
+			if let out = f.outputImage { backgroundImg = out }
+		}
+
+		let blend = CIFilter.blendWithMask()
+		blend.inputImage = subjectImg
+		blend.backgroundImage = backgroundImg
+		blend.maskImage = softMask
+		return blend.outputImage?.cropped(to: extent) ?? image
 	}
 
 	func applyHalation(to image: CIImage, amount: Double) -> CIImage {

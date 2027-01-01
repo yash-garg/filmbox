@@ -187,6 +187,35 @@ private func writeSyntheticJPEG(to url: URL, width: Int = 120, height: Int = 80,
 	#expect(halo[1] > halo[2])
 }
 
+@Test func subjectMaskBlendsSubjectExposureAndBackgroundDimCleanly() throws {
+	let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+	let base = CIImage(color: CIColor(red: 0.4, green: 0.4, blue: 0.4, alpha: 1.0))
+		.cropped(to: CGRect(x: 0, y: 0, width: 100, height: 100))
+
+	// Synthetic foreground mask: white center square (30..70), black background
+	let maskCtx = try #require(CGContext(
+		data: nil, width: 100, height: 100, bitsPerComponent: 8, bytesPerRow: 0,
+		space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+	))
+	maskCtx.setFillColor(red: 0, green: 0, blue: 0, alpha: 1)
+	maskCtx.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+	maskCtx.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+	maskCtx.fill(CGRect(x: 30, y: 30, width: 40, height: 40))
+	let maskCI = try CIImage(cgImage: #require(maskCtx.makeImage()))
+
+	var edit = PhotoEdit.default
+	edit.light.subjectExposure = 1.0
+	edit.light.backgroundDim = -1.0
+
+	let pipeline = ImagePipeline()
+	let rendered = pipeline.render(baseImage: base, isRAW: false, edit: edit, applyCrop: false, subjectMask: maskCI)
+
+	let subjectPx = samplePixel(pipeline: pipeline, image: rendered, x: 50, y: 50, colorSpace: colorSpace)
+	let bgPx = samplePixel(pipeline: pipeline, image: rendered, x: 10, y: 10, colorSpace: colorSpace)
+	#expect(subjectPx[0] > 140)
+	#expect(bgPx[0] < 80)
+}
+
 private func samplePixel(pipeline: ImagePipeline, image: CIImage, x: Int, y: Int, colorSpace: CGColorSpace) -> [UInt8] {
 	var pixel = [UInt8](repeating: 0, count: 4)
 	pipeline.context.render(

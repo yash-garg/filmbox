@@ -135,6 +135,12 @@ public enum EditDiffDescriber {
 		if abs(b.clarity - a.clarity) > 0.5 { changes.append("Clarity \(signed(a.clarity))") }
 		if abs(b.sharpness - a.sharpness) > 0.5 { changes.append("Sharpness \(Int(a.sharpness.rounded()))") }
 		if abs(b.vignette - a.vignette) > 0.5 { changes.append("Vignette \(signed(a.vignette))") }
+		if abs(b.subjectExposure - a.subjectExposure) > 0.005 {
+			changes.append(String(format: "Subject %+.2f EV", a.subjectExposure))
+		}
+		if abs(b.backgroundDim - a.backgroundDim) > 0.005 {
+			changes.append(String(format: "Background %+.2f EV", a.backgroundDim))
+		}
 
 		if changes.count == 1 { return changes[0] }
 		if changes.count > 1 { return "Light (\(changes.count) changes)" }

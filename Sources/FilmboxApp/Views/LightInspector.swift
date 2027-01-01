@@ -259,6 +259,44 @@ struct LightInspector: View {
 				)
 			}
 
+			// Smart Subject Lift (Apple Vision foreground mask)
+			VStack(alignment: .leading, spacing: ToolboxTheme.s3) {
+				HStack {
+					SectionLabel("Subject (Vision)")
+					if state.isGeneratingSubjectMask {
+						Text("Detecting…")
+							.font(ToolboxTheme.label)
+							.foregroundStyle(ToolboxTheme.dim)
+					}
+				}
+
+				ToolboxSlider(
+					title: "Subject",
+					value: lightBinding(\.subjectExposure),
+					range: -1.5 ... 1.5,
+					defaultValue: 0,
+					formatValue: { String(format: "%+.2f EV", $0) },
+					onDragStart: {
+						state.beginInteractiveEdit()
+						state.ensureSubjectMaskIfNeeded()
+					},
+					onDragEnd: { state.endInteractiveEdit() }
+				)
+
+				ToolboxSlider(
+					title: "Background",
+					value: lightBinding(\.backgroundDim),
+					range: -1.5 ... 1.5,
+					defaultValue: 0,
+					formatValue: { String(format: "%+.2f EV", $0) },
+					onDragStart: {
+						state.beginInteractiveEdit()
+						state.ensureSubjectMaskIfNeeded()
+					},
+					onDragEnd: { state.endInteractiveEdit() }
+				)
+			}
+
 			ToolboxButton(
 				title: "Reset light",
 				systemImage: "arrow.counterclockwise",

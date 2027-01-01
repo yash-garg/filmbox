@@ -61,6 +61,9 @@ final class AppState {
 
 	// Preview & analysis state
 	var currentBaseImage: CIImage?
+	var currentSubjectMask: CIImage?
+	var currentSubjectMaskPhotoID: String?
+	var isGeneratingSubjectMask: Bool = false
 	var currentDecodedAsRAW: Bool = false
 	var currentOriginalBaseImage: CIImage?
 	var currentBaseRAWLight: (exposure: Double, warmth: Double, tint: Double)?
@@ -87,6 +90,7 @@ final class AppState {
 	var prefetchTask: Task<Void, Never>?
 	var histogramTask: Task<Void, Never>?
 	var autoGradeTask: Task<Void, Never>?
+	var subjectMaskTask: Task<Void, Never>?
 	var estimateTask: Task<Void, Never>?
 	var lookThumbTask: Task<Void, Never>?
 	var exportTask: Task<Void, Never>?

@@ -83,6 +83,40 @@ extension AppState {
 		}
 	}
 
+	func ensureSubjectMaskIfNeeded() {
+		guard let item = session.selectedItem,
+		      session.edit(for: item.id).light.usesSubjectMask,
+		      currentSubjectMaskPhotoID != item.id,
+		      !isGeneratingSubjectMask,
+		      let base = currentOriginalBaseImage ?? currentBaseImage
+		else {
+			return
+		}
+		let targetID = item.id
+		let box = WorkingImageResult(image: base, decodedAsRAW: false)
+		let pipeline = pipeline
+		isGeneratingSubjectMask = true
+
+		subjectMaskTask?.cancel()
+		subjectMaskTask = Task { [weak self] in
+			let maskBox: WorkingImageResult? = await Task.detached(priority: .userInitiated) {
+				guard let mask = SubjectMasker.generateMask(from: box.image, context: pipeline.context) else {
+					return nil
+				}
+				return WorkingImageResult(image: mask, decodedAsRAW: false)
+			}.value
+			guard !Task.isCancelled, let self, session.selectedID == targetID else { return }
+			isGeneratingSubjectMask = false
+			currentSubjectMaskPhotoID = targetID
+			currentSubjectMask = maskBox?.image
+			if maskBox == nil {
+				showTransientBanner("No foreground subject detected on this photo.")
+			} else {
+				rerenderCurrentFromBase()
+			}
+		}
+	}
+
 	func autoStraightenHorizon() {
 		guard !isDetectingHorizon, let base = currentBaseImage, let item = session.selectedItem else { return }
 		var editNoStraighten = session.edit(for: item.id)

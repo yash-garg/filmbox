@@ -115,7 +115,14 @@ extension AppState {
 			currentOriginalBaseImage = loaded?.image
 		}
 		isLoadingWorkingImage = false
+		if currentSubjectMaskPhotoID != item.id {
+			currentSubjectMask = nil
+			currentSubjectMaskPhotoID = nil
+		}
 		rerenderCurrentFromBase()
+		if edit.light.usesSubjectMask {
+			ensureSubjectMaskIfNeeded()
+		}
 		if shouldRefreshThumbs {
 			if activeTab == .look {
 				refreshLookThumbnails()
@@ -135,11 +142,15 @@ extension AppState {
 			return
 		}
 		let applyCrop = activeTab != .crop && activeTab != .clean
+		let mask = (currentSubjectMaskPhotoID == item.id) ? currentSubjectMask : nil
 		if showOriginal {
 			let origBase = currentOriginalBaseImage ?? base
 			currentRenderedImage = pipeline.render(baseImage: origBase, isRAW: false, edit: .default, applyCrop: applyCrop)
 		} else {
 			var edit = session.edit(for: item.id)
+			if edit.light.usesSubjectMask, mask == nil {
+				ensureSubjectMaskIfNeeded()
+			}
 			if currentDecodedAsRAW, let baked = currentBaseRAWLight {
 				let dExp = edit.light.exposure - baked.exposure
 				let dWarmth = edit.light.warmth - baked.warmth
@@ -148,12 +159,12 @@ extension AppState {
 					edit.light.exposure = dExp
 					edit.light.warmth = dWarmth
 					edit.light.tint = dTint
-					currentRenderedImage = pipeline.render(baseImage: base, isRAW: false, edit: edit, applyCrop: applyCrop)
+					currentRenderedImage = pipeline.render(baseImage: base, isRAW: false, edit: edit, applyCrop: applyCrop, subjectMask: mask)
 				} else {
-					currentRenderedImage = pipeline.render(baseImage: base, isRAW: true, edit: edit, applyCrop: applyCrop)
+					currentRenderedImage = pipeline.render(baseImage: base, isRAW: true, edit: edit, applyCrop: applyCrop, subjectMask: mask)
 				}
 			} else {
-				currentRenderedImage = pipeline.render(baseImage: base, isRAW: false, edit: edit, applyCrop: applyCrop)
+				currentRenderedImage = pipeline.render(baseImage: base, isRAW: false, edit: edit, applyCrop: applyCrop, subjectMask: mask)
 			}
 		}
 		if activeTab == .look {

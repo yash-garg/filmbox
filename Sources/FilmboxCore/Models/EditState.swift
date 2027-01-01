@@ -302,6 +302,8 @@ public struct LightSettings: Equatable, Codable, Sendable {
 	public var clarity: Double
 	public var sharpness: Double
 	public var vignette: Double
+	public var subjectExposure: Double
+	public var backgroundDim: Double
 
 	public static let identity = LightSettings()
 
@@ -318,7 +320,9 @@ public struct LightSettings: Equatable, Codable, Sendable {
 		saturation: Double = 0,
 		clarity: Double = 0,
 		sharpness: Double = 0,
-		vignette: Double = 0
+		vignette: Double = 0,
+		subjectExposure: Double = 0,
+		backgroundDim: Double = 0
 	) {
 		self.exposure = exposure
 		self.contrast = contrast
@@ -333,6 +337,8 @@ public struct LightSettings: Equatable, Codable, Sendable {
 		self.clarity = clarity
 		self.sharpness = sharpness
 		self.vignette = vignette
+		self.subjectExposure = subjectExposure
+		self.backgroundDim = backgroundDim
 	}
 
 	public init(from decoder: Decoder) throws {
@@ -350,6 +356,12 @@ public struct LightSettings: Equatable, Codable, Sendable {
 		clarity = try c.decodeIfPresent(Double.self, forKey: .clarity) ?? 0
 		sharpness = try c.decodeIfPresent(Double.self, forKey: .sharpness) ?? 0
 		vignette = try c.decodeIfPresent(Double.self, forKey: .vignette) ?? 0
+		subjectExposure = try c.decodeIfPresent(Double.self, forKey: .subjectExposure) ?? 0
+		backgroundDim = try c.decodeIfPresent(Double.self, forKey: .backgroundDim) ?? 0
+	}
+
+	public var usesSubjectMask: Bool {
+		abs(subjectExposure) > 0.005 || abs(backgroundDim) > 0.005
 	}
 
 	public var isIdentity: Bool {

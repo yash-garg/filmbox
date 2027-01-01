@@ -78,7 +78,10 @@ public extension ImagePipeline {
 		guard let loaded = loadBaseImageWithStatus(for: item, edit: edit, maxLongEdge: nil) else {
 			throw ImagePipelineError.failedToLoadSource(item.sourceURL)
 		}
-		var rendered = render(baseImage: loaded.image, isRAW: loaded.decodedAsRAW, edit: edit, applyCrop: true)
+		let subjectMask: CIImage? = edit.light.usesSubjectMask
+			? SubjectMasker.generateMask(from: loaded.image, context: context)
+			: nil
+		var rendered = render(baseImage: loaded.image, isRAW: loaded.decodedAsRAW, edit: edit, applyCrop: true, subjectMask: subjectMask)
 
 		if let maxEdge = settings.maxLongEdge {
 			rendered = scaleToFitLongEdge(rendered, maxLongEdge: maxEdge)
@@ -107,7 +110,9 @@ public extension ImagePipeline {
 			var sdrEdit = edit
 			sdrEdit.hdrEnabled = false
 			let sdrBase = loadBaseImageWithStatus(for: item, edit: sdrEdit, maxLongEdge: nil)
-			var sdrRendered = sdrBase.map { render(baseImage: $0.image, isRAW: $0.decodedAsRAW, edit: sdrEdit, applyCrop: true) } ?? rendered
+			var sdrRendered = sdrBase.map {
+				render(baseImage: $0.image, isRAW: $0.decodedAsRAW, edit: sdrEdit, applyCrop: true, subjectMask: subjectMask)
+			} ?? rendered
 			if let maxEdge = settings.maxLongEdge {
 				sdrRendered = scaleToFitLongEdge(sdrRendered, maxLongEdge: maxEdge)
 			} else {
