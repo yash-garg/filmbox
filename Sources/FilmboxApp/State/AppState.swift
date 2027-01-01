@@ -37,6 +37,7 @@ final class AppState {
 	var scrollToSelectionToken: Int = 0
 	var spotBrushRadius: Double = 0.022
 	var showOriginal: Bool = false
+	var isPickingWhiteBalance: Bool = false
 	var compositionGrid: CompositionGrid = .off
 	var zoomScale: CGFloat = 1.0
 

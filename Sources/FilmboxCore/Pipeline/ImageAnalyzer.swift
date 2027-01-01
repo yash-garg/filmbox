@@ -106,6 +106,64 @@ public enum ImageAnalyzer {
 		)
 	}
 
+	public static func whiteBalanceOffsetForNeutralSample(
+		from image: CIImage,
+		context: CIContext,
+		normalizedX: Double,
+		normalizedY: Double
+	) -> (warmth: Double, tint: Double)? {
+		let extent = image.extent
+		guard !extent.isEmpty else { return nil }
+
+		let nx = min(max(normalizedX, 0.0), 1.0)
+		let ny = min(max(normalizedY, 0.0), 1.0)
+		let cx = extent.minX + nx * extent.width
+		let cy = extent.minY + (1.0 - ny) * extent.height
+		let sampleSize = 9
+		let half = CGFloat(sampleSize / 2)
+		let sampleRect = CGRect(
+			x: max(extent.minX, min(extent.maxX - CGFloat(sampleSize), cx - half)),
+			y: max(extent.minY, min(extent.maxY - CGFloat(sampleSize), cy - half)),
+			width: min(CGFloat(sampleSize), extent.width),
+			height: min(CGFloat(sampleSize), extent.height)
+		).integral
+		guard sampleRect.width >= 1, sampleRect.height >= 1 else { return nil }
+
+		let w = Int(sampleRect.width)
+		let h = Int(sampleRect.height)
+		var buf = [UInt8](repeating: 0, count: w * h * 4)
+		context.render(
+			image,
+			toBitmap: &buf,
+			rowBytes: w * 4,
+			bounds: sampleRect,
+			format: .RGBA8,
+			colorSpace: srgb
+		)
+
+		var sumR = 0.0
+		var sumG = 0.0
+		var sumB = 0.0
+		let count = Double(w * h)
+		for i in stride(from: 0, to: buf.count, by: 4) {
+			sumR += Double(buf[i]) / 255.0
+			sumG += Double(buf[i + 1]) / 255.0
+			sumB += Double(buf[i + 2]) / 255.0
+		}
+		let r = sumR / count
+		let g = sumG / count
+		let b = sumB / count
+		let luma = max(0.08, 0.2126 * r + 0.7152 * g + 0.0722 * b)
+
+		// If sampled neutral is too warm (r > b), pull warmth negative; if too cool (b > r), pull warmth positive.
+		let warmth = max(-100.0, min(100.0, ((b - r) / luma) * 145.0))
+		// If sampled neutral has green cast (g > avg(r,b)), push tint positive (magenta); if magenta, push negative.
+		let avgRB = (r + b) * 0.5
+		let tint = max(-100.0, min(100.0, ((g - avgRB) / luma) * 160.0))
+
+		return ((warmth * 10).rounded() / 10, (tint * 10).rounded() / 10)
+	}
+
 	public static func detectHorizonAngleDegrees(from image: CIImage, context: CIContext) -> Double? {
 		let extent = image.extent
 		guard !extent.isEmpty else { return nil }

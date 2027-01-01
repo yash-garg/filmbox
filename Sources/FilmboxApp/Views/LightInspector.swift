@@ -73,7 +73,22 @@ struct LightInspector: View {
 
 			// White Balance
 			VStack(alignment: .leading, spacing: ToolboxTheme.s3) {
-				SectionLabel("White balance")
+				HStack {
+					SectionLabel("White balance")
+					ToolboxButton(
+						title: state.isPickingWhiteBalance ? "Click photo…" : "Pick",
+						systemImage: "eyedropper",
+						role: .secondary,
+						compact: true,
+						isActive: state.isPickingWhiteBalance
+					) {
+						state.isPickingWhiteBalance.toggle()
+						if state.isPickingWhiteBalance {
+							state.resetZoom()
+						}
+					}
+					.help("Click a neutral gray or white surface on the photo to neutralize white balance")
+				}
 
 				LazyVGrid(columns: wbColumns, spacing: ToolboxTheme.s1) {
 					ForEach(WhiteBalancePreset.allCases) { preset in

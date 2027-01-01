@@ -28,3 +28,24 @@ import Testing
 	#expect(hist.shadowClipped == false)
 	#expect(hist.luma[63] > 0.5)
 }
+
+@Test func whiteBalanceEyedropperCoolsWarmSampleAndWarmsCoolSample() throws {
+	let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+	let pipeline = ImagePipeline()
+
+	// Warm orange-tinted gray
+	let warmCI = CIImage(color: CIColor(red: 0.65, green: 0.50, blue: 0.35, alpha: 1.0))
+		.cropped(to: CGRect(x: 0, y: 0, width: 40, height: 40))
+	let warmOffset = try #require(
+		ImageAnalyzer.whiteBalanceOffsetForNeutralSample(from: warmCI, context: pipeline.context, normalizedX: 0.5, normalizedY: 0.5)
+	)
+	#expect(warmOffset.warmth < -20)
+
+	// Cool blue-tinted gray
+	let coolCI = CIImage(color: CIColor(red: 0.35, green: 0.50, blue: 0.65, alpha: 1.0))
+		.cropped(to: CGRect(x: 0, y: 0, width: 40, height: 40))
+	let coolOffset = try #require(
+		ImageAnalyzer.whiteBalanceOffsetForNeutralSample(from: coolCI, context: pipeline.context, normalizedX: 0.5, normalizedY: 0.5)
+	)
+	#expect(coolOffset.warmth > 20)
+}

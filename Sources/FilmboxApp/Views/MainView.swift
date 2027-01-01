@@ -146,6 +146,7 @@ struct MainView: View {
 					get: { state.activeTab },
 					set: { next in
 						state.activeTab = next
+						state.isPickingWhiteBalance = false
 						if next == .crop || next == .clean {
 							state.resetZoom()
 						}

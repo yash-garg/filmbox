@@ -26,6 +26,27 @@ extension AppState {
 		}
 	}
 
+	func pickWhiteBalance(atNormalizedX x: Double, y: Double) {
+		isPickingWhiteBalance = false
+		guard let base = currentOriginalBaseImage ?? currentBaseImage else { return }
+		guard let offset = ImageAnalyzer.whiteBalanceOffsetForNeutralSample(
+			from: base,
+			context: pipeline.context,
+			normalizedX: x,
+			normalizedY: y
+		) else {
+			showTransientBanner("Could not sample white balance.")
+			return
+		}
+		updateCurrentEdit(recordUndo: true, reloadRAWIfNeeded: true) { edit in
+			edit.light.warmth = offset.warmth
+			edit.light.tint = offset.tint
+		}
+		let w = Int(offset.warmth.rounded())
+		let t = Int(offset.tint.rounded())
+		showTransientBanner("White balance · Temp \(w > 0 ? "+\(w)" : "\(w)"), Tint \(t > 0 ? "+\(t)" : "\(t)")")
+	}
+
 	func toggleShowOriginal() {
 		setShowOriginal(!showOriginal)
 	}

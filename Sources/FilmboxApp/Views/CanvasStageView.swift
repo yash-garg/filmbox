@@ -92,6 +92,28 @@ struct CanvasStageView: View {
 					onRemoveSpot: { id in state.removeSpot(id: id) }
 				)
 				.padding(ToolboxTheme.s4)
+			} else if state.isPickingWhiteBalance, let rendered = state.currentRenderedImage {
+				GeometryReader { geo in
+					let stageRect = CGRect(origin: .zero, size: geo.size).insetBy(dx: ToolboxTheme.s4, dy: ToolboxTheme.s4)
+					let imgRect = fittedImageRect(in: stageRect, aspect: rendered.extent.width / max(1, rendered.extent.height))
+					Rectangle()
+						.fill(.clear)
+						.contentShape(Rectangle())
+						.frame(width: imgRect.width, height: imgRect.height)
+						.onTapGesture(coordinateSpace: .local) { loc in
+							let nx = Double(loc.x / max(1, imgRect.width))
+							let ny = Double(loc.y / max(1, imgRect.height))
+							state.pickWhiteBalance(atNormalizedX: nx, y: ny)
+						}
+						.onHover { hovering in
+							if hovering {
+								NSCursor.crosshair.push()
+							} else {
+								NSCursor.pop()
+							}
+						}
+						.position(x: imgRect.midX, y: imgRect.midY)
+				}
 			}
 
 			// Status overlay tags (12 px inset from top-left of the displayed image)
@@ -109,7 +131,9 @@ struct CanvasStageView: View {
 				}()
 
 				Group {
-					if state.showOriginal {
+					if state.isPickingWhiteBalance {
+						OverlayTag(text: "Click neutral gray / white", showDot: true)
+					} else if state.showOriginal {
 						OverlayTag(text: "Original", showDot: true)
 					} else if state.isLoadingWorkingImage {
 						OverlayTag(text: state.session.selectedItem?.isRAW == true ? "Loading RAW" : "Loading")
