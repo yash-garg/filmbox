@@ -41,6 +41,13 @@ struct FilmboxApp: App {
 		.windowStyle(.hiddenTitleBar)
 		.defaultSize(width: 1360, height: 860)
 		.commands {
+			CommandGroup(after: .appInfo) {
+				Button("Check for Updates…") {
+					appState.checkForUpdates(userInitiated: true)
+				}
+				.disabled(appState.updater.isBusy)
+			}
+
 			CommandGroup(replacing: .newItem) {
 				Button("Open…") {
 					appState.presentOpenFolderPanel()

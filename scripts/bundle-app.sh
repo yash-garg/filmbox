@@ -23,6 +23,16 @@ chmod +x "$MACOS_DIR/Filmbox"
 cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
 cp "$ROOT/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
 
+# Stamp current git commit & UTC build date into the packaged Info.plist for in-app update checks
+BUILD_COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
+BUILD_DATE="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+if [ -n "$BUILD_COMMIT" ]; then
+  /usr/libexec/PlistBuddy -c "Add :FilmboxBuildCommit string $BUILD_COMMIT" "$CONTENTS/Info.plist" 2>/dev/null \
+    || /usr/libexec/PlistBuddy -c "Set :FilmboxBuildCommit $BUILD_COMMIT" "$CONTENTS/Info.plist"
+fi
+/usr/libexec/PlistBuddy -c "Add :FilmboxBuildDate string $BUILD_DATE" "$CONTENTS/Info.plist" 2>/dev/null \
+  || /usr/libexec/PlistBuddy -c "Set :FilmboxBuildDate $BUILD_DATE" "$CONTENTS/Info.plist"
+
 # Copy SwiftPM resource bundles (fonts + bundled 3D .cube LUTs)
 for res in "$BIN_DIR"/*.bundle; do
   if [ -e "$res" ]; then
