@@ -66,7 +66,7 @@ struct ExportSheet: View {
 					selection: $state.exportSettings.scope,
 					label: { scope in
 						switch scope {
-						case .current: "This photo"
+						case .current: state.session.selectedCount > 1 ? "Selected (\(state.session.selectedCount))" : "This photo"
 						case .kept: "Kept (\(state.session.keptCount))"
 						case .allEdited: "Edited (\(state.session.editedCount))"
 						}

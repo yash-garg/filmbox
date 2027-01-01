@@ -87,6 +87,9 @@ extension AppState {
 	// MARK: - Export Sheet & Batch Export
 
 	func openExportSheet() {
+		if session.selectedCount > 1 {
+			exportSettings.scope = .current
+		}
 		exportPhase = .configuring
 		showExportSheet = true
 		scheduleEstimateRefresh()

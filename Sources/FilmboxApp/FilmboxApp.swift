@@ -115,6 +115,12 @@ struct FilmboxApp: App {
 				.keyboardShortcut(.downArrow, modifiers: [])
 				.disabled(appState.session.visibleItems.isEmpty || appState.showExportSheet)
 
+				Button("Select All") {
+					appState.selectAllVisiblePhotos()
+				}
+				.keyboardShortcut("a", modifiers: .command)
+				.disabled(appState.session.visibleItems.isEmpty || appState.showExportSheet)
+
 				Divider()
 
 				Button(appState.session.currentEdit.kept ? "Unmark Kept" : "Keep Photo") {

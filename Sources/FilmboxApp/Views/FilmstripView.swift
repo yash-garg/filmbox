@@ -1,3 +1,4 @@
+import AppKit
 import FilmboxCore
 import SwiftUI
 
@@ -48,6 +49,28 @@ struct FilmstripView: View {
 				.fill(ToolboxTheme.line)
 				.frame(height: 1)
 
+			if state.session.selectedCount > 1 {
+				HStack(spacing: ToolboxTheme.s2) {
+					Text("\(state.session.selectedCount) selected")
+						.font(ToolboxTheme.monoSmall)
+						.foregroundStyle(ToolboxTheme.paper)
+					Spacer()
+					Button("Clear") {
+						state.clearMultiSelection()
+					}
+					.buttonStyle(.plain)
+					.font(ToolboxTheme.small.weight(.semibold))
+					.foregroundStyle(ToolboxTheme.dim)
+				}
+				.padding(.horizontal, ToolboxTheme.s3)
+				.frame(height: 30)
+				.background(ToolboxTheme.raised)
+
+				Rectangle()
+					.fill(ToolboxTheme.line)
+					.frame(height: 1)
+			}
+
 			// Vertical scrollable photo cards (or empty filter state)
 			if state.session.visibleItems.isEmpty {
 				VStack(spacing: ToolboxTheme.s3) {
@@ -68,14 +91,24 @@ struct FilmstripView: View {
 						LazyVStack(spacing: ToolboxTheme.s2) {
 							ForEach(state.session.visibleItems) { item in
 								let edit = state.session.edit(for: item.id)
+								let isPrimary = state.session.selectedID == item.id
+								let isInSelection = state.session.selectedIDs.contains(item.id)
 								FilmstripCard(
 									item: item,
-									isSelected: state.session.selectedID == item.id,
+									isPrimarySelected: isPrimary,
+									isMultiSelected: isInSelection,
 									isKept: edit.kept,
 									hasEdits: edit.hasEdits,
 									cache: state.cache
 								) {
-									state.selectPhoto(id: item.id)
+									let flags = NSEvent.modifierFlags
+									if flags.contains(.command) {
+										state.togglePhotoSelection(id: item.id)
+									} else if flags.contains(.shift) {
+										state.selectPhotoRange(to: item.id)
+									} else {
+										state.selectPhoto(id: item.id)
+									}
 								}
 								.id(item.id)
 							}
@@ -153,7 +186,8 @@ struct FilmstripView: View {
 
 private struct FilmstripCard: View {
 	let item: PhotoItem
-	let isSelected: Bool
+	let isPrimarySelected: Bool
+	let isMultiSelected: Bool
 	let isKept: Bool
 	let hasEdits: Bool
 	let cache: ThumbnailCache
@@ -161,6 +195,12 @@ private struct FilmstripCard: View {
 
 	@State private var thumbnail: CGImage?
 	@State private var isHovered = false
+
+	private var ringColor: Color {
+		if isPrimarySelected { return ToolboxTheme.accent }
+		if isMultiSelected { return ToolboxTheme.paper }
+		return .clear
+	}
 
 	var body: some View {
 		Button(action: action) {
@@ -184,7 +224,7 @@ private struct FilmstripCard: View {
 					.clipShape(RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous))
 					.overlay(
 						RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous)
-							.stroke(isSelected ? ToolboxTheme.accent : .clear, lineWidth: 2)
+							.stroke(ringColor, lineWidth: 2)
 					)
 
 					if isKept {
@@ -199,7 +239,7 @@ private struct FilmstripCard: View {
 				HStack(spacing: 4) {
 					Text(item.stem)
 						.font(ToolboxTheme.monoSmall)
-						.foregroundStyle(isSelected ? ToolboxTheme.text : ToolboxTheme.dim)
+						.foregroundStyle(isMultiSelected || isPrimarySelected ? ToolboxTheme.text : ToolboxTheme.dim)
 						.lineLimit(1)
 						.truncationMode(.middle)
 					Spacer(minLength: 4)
@@ -212,13 +252,13 @@ private struct FilmstripCard: View {
 			.padding(4)
 			.background(
 				RoundedRectangle(cornerRadius: ToolboxTheme.rM, style: .continuous)
-					.fill(isSelected ? ToolboxTheme.raised : (isHovered ? ToolboxTheme.raised.opacity(0.5) : .clear))
+					.fill(isMultiSelected || isPrimarySelected ? ToolboxTheme.raised : (isHovered ? ToolboxTheme.raised.opacity(0.5) : .clear))
 			)
 			.contentShape(RoundedRectangle(cornerRadius: ToolboxTheme.rM, style: .continuous))
 		}
 		.buttonStyle(.plain)
 		.onHover { isHovered = $0 }
-		.help(item.sourceURL.lastPathComponent)
+		.help("\(item.sourceURL.lastPathComponent) — ⌘-click to multi-select, ⇧-click for range")
 		.task(id: item.sourceURL) {
 			let retryDelaysMs: [UInt64] = [0, 350, 750, 1500, 3000]
 			for delay in retryDelaysMs {

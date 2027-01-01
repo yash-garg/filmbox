@@ -98,10 +98,38 @@ extension AppState {
 	// MARK: - Selection & Filtering
 
 	func selectPhoto(id: String) {
-		guard session.selectedID != id else { return }
-		session.selectedID = id
-		showOriginal = false
-		loadSelectedPhoto()
+		let activeChanged = session.selectedID != id
+		session.selectSingle(id: id)
+		if activeChanged {
+			showOriginal = false
+			loadSelectedPhoto()
+		}
+	}
+
+	func togglePhotoSelection(id: String) {
+		let previousActive = session.selectedID
+		session.toggleSelection(id: id)
+		if session.selectedID != previousActive {
+			showOriginal = false
+			loadSelectedPhoto()
+		}
+	}
+
+	func selectPhotoRange(to id: String) {
+		let previousActive = session.selectedID
+		session.selectRange(to: id)
+		if session.selectedID != previousActive {
+			showOriginal = false
+			loadSelectedPhoto()
+		}
+	}
+
+	func selectAllVisiblePhotos() {
+		session.selectAllVisible()
+	}
+
+	func clearMultiSelection() {
+		session.clearMultiSelection()
 	}
 
 	func selectNext() {
@@ -120,11 +148,20 @@ extension AppState {
 
 	func setFilter(_ filter: PhotoFilter) {
 		session.filter = filter
+		let visibleSet = Set(session.visibleItems.map(\.id))
+		session.selectedIDs = session.selectedIDs.intersection(visibleSet)
 		if let selectedID = session.selectedID,
-		   !session.visibleItems.contains(where: { $0.id == selectedID })
+		   !visibleSet.contains(selectedID)
 		{
-			session.selectedID = session.visibleItems.first?.id
+			if let firstID = session.visibleItems.first?.id {
+				session.selectSingle(id: firstID)
+			} else {
+				session.selectedID = nil
+				session.selectedIDs = []
+			}
 			loadSelectedPhoto()
+		} else if let selectedID = session.selectedID, session.selectedIDs.isEmpty {
+			session.selectedIDs = [selectedID]
 		}
 	}
 
@@ -159,11 +196,20 @@ extension AppState {
 				let addedCount = newIDs.subtracting(oldIDs).count
 				let previousSelection = session.selectedID
 				session.items = scanned.items
+				session.selectedIDs = session.selectedIDs.intersection(newIDs)
 
 				if let prev = previousSelection, newIDs.contains(prev) {
 					session.selectedID = prev
+					if session.selectedIDs.isEmpty {
+						session.selectedIDs = [prev]
+					}
 				} else {
-					session.selectedID = scanned.items.first?.id
+					if let firstID = scanned.items.first?.id {
+						session.selectSingle(id: firstID)
+					} else {
+						session.selectedID = nil
+						session.selectedIDs = []
+					}
 					loadSelectedPhoto()
 				}
 

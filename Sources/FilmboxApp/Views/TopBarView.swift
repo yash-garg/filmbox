@@ -95,7 +95,7 @@ struct TopBarView: View {
 						.help("Mark photo as Kept (K)")
 
 						ToolboxButton(
-							title: "Export",
+							title: state.session.selectedCount > 1 ? "Export (\(state.session.selectedCount))" : "Export",
 							systemImage: "square.and.arrow.up",
 							role: .primary,
 							compact: true
