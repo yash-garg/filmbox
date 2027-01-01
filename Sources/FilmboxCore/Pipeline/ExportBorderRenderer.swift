@@ -28,7 +28,7 @@ public enum ExportBorderRenderer {
 		if let iso = metadata.iso { rightItems.append(iso) }
 
 		return ExportCaptionParts(
-			left: leftItems.isEmpty ? nil : leftItems.joined(separator: "   "),
+			left: leftItems.isEmpty ? nil : leftItems.joined(separator: " / "),
 			right: rightItems.isEmpty ? nil : rightItems.joined(separator: "   ")
 		)
 	}
