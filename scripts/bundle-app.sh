@@ -20,70 +20,23 @@ mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$BIN_PATH" "$MACOS_DIR/Filmbox"
 chmod +x "$MACOS_DIR/Filmbox"
 
-# Copy AppIcon.icns if present
-if [ -f "$ROOT/Resources/AppIcon.icns" ]; then
-  cp "$ROOT/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
-fi
+cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
+cp "$ROOT/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
 
-# Copy SwiftPM resource bundle(s) if present
+# Copy SwiftPM resource bundles (fonts + bundled 3D .cube LUTs)
 for res in "$BIN_DIR"/*.bundle; do
   if [ -e "$res" ]; then
     cp -R "$res" "$RESOURCES_DIR/"
   fi
 done
 
-cat > "$CONTENTS/Info.plist" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleDevelopmentRegion</key>
-  <string>en</string>
-  <key>CFBundleExecutable</key>
-  <string>Filmbox</string>
-  <key>CFBundleIconFile</key>
-  <string>AppIcon</string>
-  <key>CFBundleIdentifier</key>
-  <string>com.yash.filmbox</string>
-  <key>CFBundleInfoDictionaryVersion</key>
-  <string>6.0</string>
-  <key>CFBundleName</key>
-  <string>Filmbox</string>
-  <key>CFBundleDisplayName</key>
-  <string>Filmbox</string>
-  <key>CFBundlePackageType</key>
-  <string>APPL</string>
-  <key>CFBundleShortVersionString</key>
-  <string>0.1.0</string>
-  <key>CFBundleVersion</key>
-  <string>1</string>
-  <key>LSMinimumSystemVersion</key>
-  <string>15.0</string>
-  <key>NSHighResolutionCapable</key>
-  <true/>
-  <key>NSRequiresAquaSystemAppearance</key>
-  <false/>
-  <key>CFBundleDocumentTypes</key>
-  <array>
-    <dict>
-      <key>CFBundleTypeName</key>
-      <string>Photo or Folder</string>
-      <key>CFBundleTypeRole</key>
-      <string>Viewer</string>
-      <key>LSHandlerRank</key>
-      <string>Alternate</string>
-      <key>LSItemContentTypes</key>
-      <array>
-        <string>public.folder</string>
-        <string>public.jpeg</string>
-        <string>public.heic</string>
-        <string>com.sony.arw-raw-image</string>
-      </array>
-    </dict>
-  </array>
-</dict>
-</plist>
-PLIST
+# Fail loudly if required resource bundles are missing so packaged builds never crash on other Macs
+for required in Filmbox_FilmboxApp.bundle Filmbox_FilmboxCore.bundle; do
+  if [ ! -d "$RESOURCES_DIR/$required" ]; then
+    echo "error: missing required resource bundle $required in $RESOURCES_DIR" >&2
+    exit 1
+  fi
+done
 
 codesign --force --deep --sign - "$BUNDLE_PATH" >/dev/null 2>&1 || true
 echo "Bundled: $BUNDLE_PATH"
