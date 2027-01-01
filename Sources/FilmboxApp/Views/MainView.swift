@@ -17,8 +17,6 @@ struct MainView: View {
 		VStack(spacing: 0) {
 			TopBarView(state: state, isFullScreen: isFullScreen)
 
-			updateHeaderBar
-
 			Group {
 				if state.folderURL == nil || state.session.items.isEmpty {
 					EmptyStateView(state: state)
@@ -175,57 +173,6 @@ struct MainView: View {
 					}
 				}
 				.padding(ToolboxTheme.s4)
-			}
-		}
-	}
-
-	@ViewBuilder
-	private var updateHeaderBar: some View {
-		if let version = state.updater.availableVersion, !state.updater.isBannerDismissed {
-			HStack(spacing: ToolboxTheme.s3) {
-				Circle()
-					.fill(ToolboxTheme.paper)
-					.frame(width: 6, height: 6)
-
-				Text("Update available")
-					.font(ToolboxTheme.small.weight(.semibold))
-					.foregroundStyle(ToolboxTheme.text)
-
-				Text(version)
-					.font(ToolboxTheme.monoSmall)
-					.foregroundStyle(ToolboxTheme.dim)
-					.padding(.horizontal, 6)
-					.padding(.vertical, 2)
-					.background(
-						RoundedRectangle(cornerRadius: ToolboxTheme.rS, style: .continuous)
-							.fill(ToolboxTheme.raised)
-					)
-
-				Spacer()
-
-				ToolboxButton(
-					title: "Later",
-					role: .ghost,
-					compact: true
-				) {
-					state.updater.dismissBanner()
-				}
-
-				ToolboxButton(
-					title: "Update…",
-					systemImage: "arrow.down.circle",
-					role: .secondary,
-					compact: true,
-					isActive: true
-				) {
-					state.updater.checkForUpdates()
-				}
-			}
-			.padding(.horizontal, ToolboxTheme.s4)
-			.frame(height: 40)
-			.background(ToolboxTheme.surface)
-			.overlay(alignment: .bottom) {
-				Rectangle().fill(ToolboxTheme.line).frame(height: 1)
 			}
 		}
 	}
