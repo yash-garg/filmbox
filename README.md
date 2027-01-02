@@ -7,9 +7,9 @@
 [![CI & Release](https://github.com/yash-garg/filmbox/actions/workflows/ci.yml/badge.svg)](https://github.com/yash-garg/filmbox/actions/workflows/ci.yml)
 [![Download Latest DMG](https://img.shields.io/badge/Download-Latest%20macOS%20DMG-FF5B23?style=flat&logo=apple&logoColor=white)](https://github.com/yash-garg/filmbox/releases/download/nightly/Filmbox-nightly-macos-arm64.dmg)
 
-**Fast, offline macOS RAW/JPEG photo editor with cinema & Fujifilm 3D LUTs, spot healing, and non-destructive batch export.**
+**Fast, offline macOS photo editor for Sony RAW and JPEG trip folders.**
 
-Native Swift 6 · SwiftUI · CoreImage · Metal · Apple Vision
+Swift 6 · SwiftUI · CoreImage · Metal · Apple Vision
 
 <br>
 
@@ -21,14 +21,20 @@ Native Swift 6 · SwiftUI · CoreImage · Metal · Apple Vision
 
 ## Features
 
-- **Native RAW & HDR:** GPU 16-bit `CIRAWFilter` decode for Sony `.ARW` (auto-paired with `.JPG`), **Standard / Flat RAW**, **Display P3 / sRGB**, and **HDR (XDR)** live preview + ISO gain-map export.
-- **35 built-in 3D LUTs:** 5 Cinematic Grades, 12 spectral `.cube` cinema & analog stocks (Kodak Vision3, Double-X, Fuji Pro 400H, Ektar, Tri-X), 12 Fuji simulations, and 6 travel recipes, plus Strength, Grain, 35mm Halation, and **Import / Export `.cube`**.
-- **On-device Auto-Grade & Subject Lift:** Apple Vision scene & face detection that grades a single shot or an entire unedited folder, plus foreground Subject / Background exposure masking.
-- **Collapsible Light & Crop:** Organized Tone, White Balance (with eyedropper), Color & Detail, Subject, and RAW/Output cards, live RGB/Luma histogram, aspect ratios, and Vision **Auto Straighten**.
-- **Lens Dust Heal (`Clean`):** Click-to-heal GPU spot removal with one-click **Apply spots to all** for recurring sensor dust.
-- **Multi-Select, Filter & History (`⌘Y`):** `⌘`-click, `⇧`-click, and `⌘A` multi-select in the sidebar, filter popover (`All`, `Kept`, `Not kept`, `Edited`, `Unedited`, `RAW only`), persisted edit timeline with named versions, and per-photo undo/redo.
-- **Fast Sharing & Export:** **Copy Photo (`⌘C`)** straight to clipboard, or batch export selected, kept, or edited photos to **PNG / JPEG / HEIF** (`1080p`, `2K`, `4K`, `Full`) with optional **EXIF Strip** (`White`, `Paper`, `Dark`), live size estimates, and optional GPS stripping.
-- **Automatic Updates:** Built-in **Sparkle 2** updater with EdDSA-signed daily checks for the latest nightly build (`Filmbox → Check for Updates…`).
+### Color & Light
+- **16-bit RAW & HDR:** GPU `CIRAWFilter` decode for Sony `.ARW` (paired with `.JPG`), Flat RAW, Display P3 / sRGB, and XDR HDR preview + gain-map export.
+- **35 built-in 3D LUTs:** Cinematic grades, spectral `.cube` film stocks (Vision3, Double-X, Pro 400H, Ektar, Tri-X), Fuji simulations, and `.cube` import/export.
+- **Film & Light controls:** Strength, grain, 35mm halation, live RGB/Luma histogram, white balance eyedropper, and collapsible Tone / Color / RAW cards.
+- **On-device Apple Vision:** Auto-grade single shots or whole folders, auto-straighten horizons, and lift subjects against backgrounds.
+
+### Workflow & Cleanup
+- **Lens Dust Heal:** Click-to-heal GPU spot removal with one-click **Apply spots to all**.
+- **Fast Culling & Multi-Select:** Filter sidebar (`All`, `Kept`, `Edited`, `RAW only`) with `⌘`-click, `⇧`-click, and `⌘A` selection.
+- **History & Versions (`⌘Y`):** Non-destructive edit timeline with named snapshots and per-photo undo/redo.
+
+### Export & Updates
+- **Batch Export & Clipboard:** Copy straight to clipboard (`⌘C`) or export PNG / JPEG / HEIF (`1080p` to `Full`) with an optional bottom **EXIF Strip** (`White`, `Paper`, `Dark`) and GPS toggle.
+- **Automatic Updates:** Built-in Sparkle 2 updater with EdDSA-signed nightly checks (**Filmbox → Check for Updates…**).
 
 ## Shortcuts
 
@@ -52,7 +58,7 @@ Because builds are ad-hoc signed (no Apple Developer ID), macOS Gatekeeper may b
 xattr -cr /Applications/Filmbox.app
 ```
 
-After the first install, updates are delivered automatically in-app via Sparkle (**Filmbox → Check for Updates…**).
+After the first install, updates arrive automatically in-app via Sparkle.
 
 ## Build
 
